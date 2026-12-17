@@ -86,6 +86,11 @@ textarea.txt.mask{-webkit-text-security:disc}
 .msg{font-size:14px;min-height:18px;margin:4px 2px 10px;line-height:1.4}
 .msg.bad{color:#d70015}.msg.ok{color:#248a3d}
 .toggle{background:none;border:0;color:#0a66d6;font-size:15px;font-family:inherit;padding:8px 2px}
+.badge.pack{flex-direction:column;background:#fff;border:2.5px dashed #43a047;color:#1c1c1e;font-size:16px;line-height:1.05}
+.badge.pack small{font-size:10px;font-weight:700;color:#6c6c70;letter-spacing:.2px}
+.chip i.pk{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;border:1px solid rgba(0,0,0,.25);vertical-align:-1px}
+.sum.vier div{padding:10px 4px}.sum.vier b{font-size:20px}
+.meta.bad{color:#d70015}
 video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:#000;margin-bottom:10px;display:none}
 </style>
 </head>
@@ -102,8 +107,11 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <div class="sheet" id="scanSheet"><div class="panel"><h2 id="scanTitle">Code scannen</h2><div class="msg" id="scanMsg"></div>
 <video id="qrVideo" playsinline muted></video><canvas id="qrCanvas" style="display:none"></canvas>
-<button class="btn3" id="scanPick">Code von Hand auswählen</button><button class="btn3" data-close>Abbrechen</button></div></div>
+<div class="two" id="eanZeile" style="margin-bottom:8px"><input class="txt" id="eanFeld" type="text" inputmode="numeric" autocomplete="off" placeholder="oder Strichcode eintippen" style="margin:0"><button class="btn2" id="eanOk" style="flex:none;width:70px;margin:0;height:48px">OK</button></div>
+<button class="btn3" id="scanPick">Aufkleber-Code von Hand auswählen</button><button class="btn3" data-close>Abbrechen</button></div></div>
 
+<div class="sheet" id="packSheet"><div class="panel" id="packBody"></div></div>
+<div class="sheet" id="packEinSheet"><div class="panel" id="packEinBody"></div></div>
 <div class="sheet" id="codeSheet"><div class="panel" id="codeBody"></div></div>
 <div class="sheet" id="einSheet"><div class="panel" id="einBody"></div></div>
 <div class="sheet" id="pickSheet"><div class="panel" id="pickBody"></div></div>
@@ -111,7 +119,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="4bc85c3a26";
+var VERSION="14da7f12b7";
 var REPO="9jvg9bp28d-hub/tiefkuehl", BRANCH="daten", FILE="bestand.enc.json";
 var API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
 var LS={key:"tk-key",token:"tk-token",base:"tk-base",queue:"tk-queue",hinweise:"tk-hinweise",ansicht:"tk-ansicht",undo:"tk-undo"};
@@ -170,6 +178,7 @@ function sortB(d){d.bestand.sort(function(a,b){return a.code<b.code?-1:1})}
 function applyOp(d,op,konf){
  if(d.op_ids.indexOf(op.id)>=0)return;
  d.op_ids.push(op.id);if(d.op_ids.length>500)d.op_ids=d.op_ids.slice(-500);
+ if(PACK_TYPEN.indexOf(op.typ)>=0){applyPackOp(d,op,konf);return}
  var i=-1;for(var j=0;j<d.bestand.length;j++)if(d.bestand[j].code===op.code){i=j;break}
  var it=i>=0?d.bestand[i]:null;
  var log=function(a,x){var e={zeit:op.t,code:op.code,aktion:a,geraet:op.geraet};for(var k in x)e[k]=x[k];d.verlauf.push(e);if(d.verlauf.length>300)d.verlauf=d.verlauf.slice(-300)};
@@ -273,27 +282,35 @@ function rowHtml(it){
  var f=faellig(it);
  return '<div class="row" data-code="'+esc(it.code)+'">'+badge(it.code)+'<div class="info"><b>'+esc(it.name)+"</b><span>"+esc(mengeText(it))+"</span><small>eingefroren "+alter(it.eingefroren_am)+" · bis "+dmy(it.verbrauchen_bis,false)+"</small></div>"+(f==="ueber"?'<span class="tag ueber">überfällig</span>':f==="bald"?'<span class="tag bald">bald</span>':"")+"</div>";
 }
+function prowHtml(p){
+ var f=packFaellig(p),fd=packFaelligDatum(p);
+ return '<div class="row" data-ean="'+esc(p.ean)+'">'+packBadge(p)+'<div class="info"><b>'+esc(p.name)+"</b><span>"+p.anzahl+(p.anzahl===1?" Packung":" Packungen")+" · Originalverpackung</span><small>eingelagert "+alter(p.eingelagert_am)+(p.mhd?" · MHD "+dmy(p.mhd):" · Frist "+dmy(fd))+"</small></div>"+(f==="ueber"?'<span class="tag ueber">überfällig</span>':f==="bald"?'<span class="tag bald">bald</span>':"")+"</div>";
+}
 function render(){
  renderSub();
- var b=view.bestand,por=0,due=0;b.forEach(function(it){por+=it.portionen_rest;if(faellig(it))due++});
- $("#sum").innerHTML='<div><b>'+b.length+"</b><span>Codes belegt</span></div><div><b>"+por+'</b><span>Portionen</span></div><div class="due"><b>'+due+"</b><span>bald fällig</span></div>";
+ var b=view.bestand,pk2=packListe(view),por=0,due=0,pz=0;b.forEach(function(it){por+=it.portionen_rest;if(faellig(it))due++});
+ pk2.forEach(function(p){pz+=p.anzahl;if(packFaellig(p))due++});
+ $("#sum").className="sum"+(pk2.length?" vier":"");
+ $("#sum").innerHTML='<div><b>'+b.length+"</b><span>Codes belegt</span></div>"+(pk2.length?'<div><b>'+pz+'</b><span>Packungen</span></div>':"")+'<div><b>'+por+'</b><span>Portionen</span></div><div class="due"><b>'+due+"</b><span>bald fällig</span></div>";
  Array.prototype.forEach.call(document.querySelectorAll("#seg button"),function(x){x.classList.toggle("on",x.dataset.a===ansicht)});
  var h="";
- if(!b.length)h='<div class="empty">Noch nichts eingelagert.<br>Scanne einen Aufkleber oder tippe auf „Einlagern“.</div>';
+ if(!b.length&&!pk2.length)h='<div class="empty">Noch nichts eingelagert.<br>Scanne einen Aufkleber oder Strichcode oder tippe auf „Einlagern“.</div>';
  else if(ansicht==="kat"){
   KAT_ORDER.forEach(function(k){
    var its=b.filter(function(x){return katOf(x.code)===k}).sort(function(x,y){return x.eingefroren_am<y.eingefroren_am?-1:x.eingefroren_am>y.eingefroren_am?1:(x.code<y.code?-1:1)});
-   if(!its.length)return;var p=0;its.forEach(function(x){p+=x.portionen_rest});
-   h+='<div class="card"><div class="kh"><i style="background:'+KATS[k].farbe+'"></i>'+KATS[k].name+" <span>"+its.length+" Codes · "+p+" Portionen</span></div>"+its.map(rowHtml).join("")+"</div>";
+   var pps=pk2.filter(function(x){return katKeyVonName(x.kategorie)===k}).sort(function(x,y){return x.name<y.name?-1:1});
+   if(!its.length&&!pps.length)return;var p=0;its.forEach(function(x){p+=x.portionen_rest});var pz2=0;pps.forEach(function(x){pz2+=x.anzahl});
+   h+='<div class="card"><div class="kh"><i style="background:'+KATS[k].farbe+'"></i>'+KATS[k].name+" <span>"+(its.length?its.length+" Codes · "+p+" Portionen":"")+(its.length&&pps.length?" · ":"")+(pps.length?pz2+(pz2===1?" Packung":" Packungen"):"")+"</span></div>"+its.map(rowHtml).join("")+pps.map(prowHtml).join("")+"</div>";
   });
  }else{
-  var s=b.slice().sort(function(x,y){return x.verbrauchen_bis<y.verbrauchen_bis?-1:x.verbrauchen_bis>y.verbrauchen_bis?1:(x.code<y.code?-1:1)});
-  h='<div class="card">'+s.map(rowHtml).join("")+"</div>";
+  var s=b.map(function(x){return{d:x.verbrauchen_bis,k:x.code,h:rowHtml(x)}}).concat(pk2.map(function(x){return{d:packFaelligDatum(x),k:x.ean,h:prowHtml(x)}}));
+  s.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:(x.k<y.k?-1:1)});
+  h='<div class="card">'+s.map(function(x){return x.h}).join("")+"</div>";
  }
  $("#list").innerHTML=h;
 }
 $("#seg").addEventListener("click",function(e){var x=e.target.closest("button");if(!x)return;ansicht=x.dataset.a;lsSet(LS.ansicht,ansicht);render()});
-$("#list").addEventListener("click",function(e){var r=e.target.closest(".row");if(r)openCode(r.dataset.code)});
+$("#list").addEventListener("click",function(e){var r=e.target.closest(".row");if(!r)return;if(r.dataset.ean)openPack(r.dataset.ean);else openCode(r.dataset.code)});
 document.addEventListener("click",function(e){if(e.target.matches("[data-close]")){var s=e.target.closest(".sheet");closeSheet(s)}});
 function openSheet(id){$("#undoBar").classList.remove("open");$(id).classList.add("open")}
 function closeSheet(s){if(typeof s==="string")s=$(s);if(!s)return;s.classList.remove("open");if(s.id==="scanSheet")stopScan();if(s.id==="codeSheet"&&codeUndo)showUndo(codeUndoText,codeUndo,6000)}
@@ -303,7 +320,7 @@ Array.prototype.forEach.call(document.querySelectorAll(".sheet"),function(s){s.a
 var undoInfo=null,undoT=null;
 function showUndo(text,inv,ms){undoInfo=inv;$("#undoTxt").textContent=text;$("#undoBtn").style.display=inv?"":"none";$("#undoBar").classList.add("open");clearTimeout(undoT);undoT=setTimeout(function(){$("#undoBar").classList.remove("open");undoInfo=null},ms||8000)}
 function doUndo(inv){if(!inv)return;doOp(inv);$("#undoBar").classList.remove("open");undoInfo=null;codeUndo=null}
-$("#undoBtn").addEventListener("click",function(){var inv=undoInfo;doUndo(inv);if($("#codeSheet").classList.contains("open"))renderCode();showUndo("Rückgängig gemacht",null,2500)});
+$("#undoBtn").addEventListener("click",function(){var inv=undoInfo;doUndo(inv);if($("#codeSheet").classList.contains("open"))renderCode();if($("#packSheet").classList.contains("open")){packUndo=null;renderPack()}showUndo("Rückgängig gemacht",null,2500)});
 function doOp(op){op.id=rid();op.t=nowIso();op.geraet=geraet;queue.push(op);saveQ();recompute();render();scheduleSync()}
 
 /* ---------- Code-Ansicht: Entnehmen ---------- */
@@ -409,10 +426,217 @@ function speichernEin(){
 }
 $("#einBtn").addEventListener("click",function(){openEin(null)});
 
+
+/* ===================== Packungen (Originalverpackung, Schlüssel = Strichcode/EAN) =====================
+   Additiv: eigenes Array "packungen" und Namensgedächtnis "ean_namen" im selben verschlüsselten Bestand.
+   Gleiche EAN = ein Eintrag; jede Einlagerung ist eine "Charge" mit eigenem MHD. Entnommen wird immer
+   die Charge mit dem frühesten MHD zuerst (FEFO), angezeigt wird das früheste MHD der Restmenge.
+   So bleibt die Fälligkeitswarnung für die älteste Packung erhalten, ohne die Liste zu zerlegen. */
+function normEan(s){s=String(s||"").replace(/\D/g,"");if(s.length===12)s="0"+s;return s}
+function eanGueltig(s){
+ s=String(s||"");if(!/^(\d{8}|\d{13})$/.test(s))return false;
+ var d=s.split("").map(Number),chk=d.pop(),sum=0;
+ for(var i=0;i<d.length;i++){var vonRechts=d.length-i;sum+=d[i]*(vonRechts%2===1?3:1)}
+ return (10-sum%10)%10===chk;
+}
+function katKeyVonName(n){for(var i=0;i<KAT_ORDER.length;i++)if(KATS[KAT_ORDER[i]].name===n)return KAT_ORDER[i];return "T"}
+function packListe(d){return d.packungen||[]}
+function packAt(ean,d){var p=packListe(d||view);for(var i=0;i<p.length;i++)if(p[i].ean===ean)return p[i];return null}
+function eanBekannt(ean){return (view.ean_namen||{})[ean]||null}
+function chargenSort(cs){
+ return cs.slice().sort(function(a,b){var am=a.mhd||"9999-99-99",bm=b.mhd||"9999-99-99";if(am!==bm)return am<bm?-1:1;return a.eingelagert_am<b.eingelagert_am?-1:a.eingelagert_am>b.eingelagert_am?1:0});
+}
+/* Leitet anzahl, mhd (frühestes), eingelagert_am (älteste Charge) aus den Chargen ab */
+function packAktualisieren(p){
+ p.chargen=chargenSort((p.chargen||[]).filter(function(c){return c.anzahl>0}));
+ p.anzahl=p.chargen.reduce(function(s,c){return s+c.anzahl},0);
+ var m=p.chargen.map(function(c){return c.mhd}).filter(Boolean).sort();
+ if(m.length)p.mhd=m[0];else delete p.mhd;
+ var e=p.chargen.map(function(c){return c.eingelagert_am}).sort();if(e.length)p.eingelagert_am=e[0];
+}
+function packFaelligDatum(p){
+ if(p.mhd)return p.mhd;
+ var k=katKeyVonName(p.kategorie);return addMonths(p.eingelagert_am,KATS[k].monate);
+}
+function packFaellig(p){var t=daysBetween(isoDay(),packFaelligDatum(p));return t<0?"ueber":(t<=14?"bald":"")}
+function packBadge(p){var k=KATS[katKeyVonName(p.kategorie)];return '<span class="badge pack" style="border-color:'+(k.farbe==="#ffffff"?"#999":k.farbe)+'"><small>Packung</small>'+(p.anzahl!=null?"×"+p.anzahl:"")+"</span>"}
+function merkeEan(d,ean,name,kat){d.ean_namen=d.ean_namen||{};d.ean_namen[ean]={name:name,kategorie:kat}}
+
+var PACK_TYPEN=["pack_einlagern","pack_entnehmen","pack_zurueck","pack_zuruecknehmen"];
+function applyPackOp(d,op,konf){
+ d.packungen=d.packungen||[];
+ var log=function(a,x){var e={zeit:op.t,code:"Packung",ean:op.ean,aktion:a,geraet:op.geraet};for(var k in x)e[k]=x[k];d.verlauf.push(e);if(d.verlauf.length>300)d.verlauf=d.verlauf.slice(-300)};
+ var kf=function(t){log("konflikt",{text:t});if(konf)konf.push({zeit:op.t,code:"Packung",ean:op.ean,text:t})};
+ var i=-1;for(var j=0;j<d.packungen.length;j++)if(d.packungen[j].ean===op.ean){i=j;break}
+ var p=i>=0?d.packungen[i]:null;
+ var addCharge=function(c,info){
+  if(!p){p={ean:op.ean,name:info.name,kategorie:info.kategorie,anzahl:0,eingelagert_am:c.eingelagert_am,chargen:[]};if(info.notiz)p.notiz=info.notiz;d.packungen.push(p)}
+  else{if(info.name)p.name=info.name;if(info.kategorie)p.kategorie=info.kategorie}
+  var da=null;for(var q=0;q<p.chargen.length;q++)if(p.chargen[q].id===c.id)da=p.chargen[q];
+  if(da)da.anzahl+=c.anzahl;else p.chargen.push(clone(c));
+  packAktualisieren(p);
+  d.packungen.sort(function(a,b){return a.ean<b.ean?-1:1});
+ };
+ if(op.typ==="pack_einlagern"){
+  addCharge({id:op.chargeId,mhd:op.mhd||null,anzahl:op.n,eingelagert_am:op.eingelagert_am},{name:op.name,kategorie:op.kategorie,notiz:op.notiz});
+  merkeEan(d,op.ean,op.name,op.kategorie);
+  log("eingelagert",{name:op.name,anzahl:op.n,rest:p.anzahl});
+ }else if(op.typ==="pack_entnehmen"){
+  if(!p||p.anzahl<=0){kf("Packung "+(op.name||op.ean)+": Entnahme nicht verbucht – sie war schon aufgebraucht.");return}
+  var rest=Math.min(op.n,p.anzahl),genommen=rest;
+  p.chargen=chargenSort(p.chargen);
+  for(var c2=0;c2<p.chargen.length&&rest>0;c2++){var x=Math.min(rest,p.chargen[c2].anzahl);p.chargen[c2].anzahl-=x;rest-=x}
+  packAktualisieren(p);
+  log(p.anzahl>0?"entnommen":"aufgebraucht",{name:p.name,anzahl:genommen,rest:p.anzahl});
+  if(genommen<op.n)kf("Packung "+p.name+": nur "+genommen+" statt "+op.n+" entnommen – ein anderes Gerät hatte schon welche entnommen.");
+  if(p.anzahl<=0)d.packungen.splice(d.packungen.indexOf(p),1);
+ }else if(op.typ==="pack_zurueck"){ /* Rückgängig einer Entnahme: genau die entnommenen Chargen zurück */
+  var nm=(eanBekanntD(d,op.ean)||{}).name||op.name||op.ean;
+  (op.chargen||[]).forEach(function(c){addCharge(c,{name:op.name,kategorie:op.kategorie})});
+  log("rückgängig",{name:nm,anzahl:(op.chargen||[]).reduce(function(s,c){return s+c.anzahl},0),rest:p?p.anzahl:0});
+ }else if(op.typ==="pack_zuruecknehmen"){ /* Rückgängig einer Einlagerung */
+  if(!p){kf("Packung "+(op.name||op.ean)+": Rückgängig nicht möglich – sie ist nicht mehr im Bestand.");return}
+  var ch=null;for(var c3=0;c3<p.chargen.length;c3++)if(p.chargen[c3].id===op.chargeId)ch=p.chargen[c3];
+  if(!ch){kf("Packung "+p.name+": Rückgängig nicht möglich – diese Einlagerung ist schon verbraucht.");return}
+  var weg=Math.min(op.n,ch.anzahl);ch.anzahl-=weg;packAktualisieren(p);
+  log("rückgängig",{name:p.name,anzahl:weg,rest:p.anzahl,text:"Einlagern zurückgenommen"});
+  if(p.anzahl<=0)d.packungen.splice(d.packungen.indexOf(p),1);
+ }
+}
+function eanBekanntD(d,ean){return (d.ean_namen||{})[ean]||null}
+
+/* ---------- Open Food Facts: nur die EAN wird gesendet, kurzes Timeout ---------- */
+var OFF_URL="https://world.openfoodfacts.org/api/v2/product/";
+async function offName(ean){
+ if(navigator.onLine===false)return{status:"offline"};
+ var ctl=typeof AbortController!=="undefined"?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},3500);
+ try{
+  var r=await fetch(OFF_URL+encodeURIComponent(ean)+".json?fields=product_name,product_name_de,brands",{signal:ctl?ctl.signal:undefined,cache:"no-store"});
+  if(r.status===404)return{status:"kein_treffer"};
+  if(!r.ok)return{status:"fehler"};
+  var j=await r.json();if(!j||j.status===0||!j.product)return{status:"kein_treffer"};
+  var pr=j.product,name=String(pr.product_name_de||pr.product_name||"").trim(),marke=String(pr.brands||"").split(",")[0].trim();
+  if(!name&&!marke)return{status:"kein_treffer"};
+  if(name&&marke&&name.toLowerCase().indexOf(marke.toLowerCase())<0)name=marke+" "+name;
+  return{status:"ok",name:name||marke};
+ }catch(e){return{status:"offline"}}
+ finally{clearTimeout(tm)}
+}
+
+/* ---------- Strichcode verarbeiten ---------- */
+async function handleEan(roh){
+ var ean=normEan(roh);
+ if(!eanGueltig(ean)){showUndo("„"+String(roh).trim()+"“ ist kein gültiger Strichcode (Prüfziffer stimmt nicht).",null,4000);return}
+ if(!getKey()){openSet("Bitte zuerst den Schlüssel einlesen.",true);return}
+ var p=packAt(ean);
+ if(p){openPack(ean);return}
+ var bek=eanBekannt(ean);
+ if(bek){openPackEin(ean,{name:bek.name,kategorie:bek.kategorie,quelle:"bekannt"});return}
+ openPackEin(ean,{name:"",kategorie:"Gemüse/Beilagen",quelle:"suche"});
+ var res=await offName(ean);
+ if(!pk||pk.ean!==ean||!$("#packEinSheet").classList.contains("open"))return;
+ if(res.status==="ok"){pk.quelle="off";if(!pk.nameGeaendert){pk.name=res.name;var f=$("#pkName");if(f&&document.activeElement!==f)f.value=res.name;else if(!f)renderPackEin()}}
+ else pk.quelle=res.status;
+ renderPackEin();
+}
+
+/* ---------- Packung einlagern ---------- */
+var pk=null;
+function openPackEin(ean,o){
+ o=o||{};var p=packAt(ean);
+ pk={ean:ean,name:o.name||(p?p.name:""),kategorie:o.kategorie||(p?p.kategorie:"Gemüse/Beilagen"),n:o.n||1,mhd:"",notiz:"",quelle:o.quelle||(p?"bekannt":"bekannt"),nameGeaendert:false,vorhanden:p?p.anzahl:0};
+ renderPackEin();openSheet("#packEinSheet");
+}
+function kurzDatum(s){ /* "12.03.27", "12.3.2027", "03/2027", "03.2027", "2027-03-12" */
+ s=String(s||"").trim();var m;
+ if((m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/)))return gueltig(+m[1],+m[2],+m[3]);
+ if((m=s.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{2}|\d{4})$/)))return gueltig(+m[3]<100?2000+ +m[3]:+m[3],+m[2],+m[1]);
+ if((m=s.match(/^(\d{1,2})\s*[\/.]\s*(\d{2}|\d{4})$/))){var y=+m[2]<100?2000+ +m[2]:+m[2],mo=+m[1];if(mo<1||mo>12)return null;return y+"-"+pad(mo)+"-"+pad(new Date(y,mo,0).getDate())}
+ return null;
+}
+function gueltig(y,m,d){if(m<1||m>12||d<1||d>new Date(y,m,0).getDate())return null;return y+"-"+pad(m)+"-"+pad(d)}
+function renderPackEin(){
+ if(!pk)return;
+ var q={suche:"Name wird bei Open Food Facts gesucht …",off:"Namensvorschlag von Open Food Facts – bitte prüfen.",bekannt:"Bekannte Packung – Name gemerkt.",kein_treffer:"Kein Treffer bei Open Food Facts – bitte Namen eingeben.",fehler:"Open Food Facts nicht erreichbar – bitte Namen eingeben.",offline:"Offline oder nicht erreichbar – bitte Namen eingeben."}[pk.quelle]||"";
+ var h='<h2>Packung einlagern</h2><div class="hero">'+packBadge({kategorie:pk.kategorie})+'<div><b>Strichcode '+esc(pk.ean)+'</b><div class="meta" style="margin:2px 0 0">'+(pk.vorhanden?"Schon im Bestand: "+pk.vorhanden+" – wird dazugezählt.":"Originalverpackung, kein Aufkleber nötig.")+"</div></div></div>";
+ h+='<h3>Name</h3><input class="txt" id="pkName" type="text" autocomplete="off" placeholder="z. B. TK-Erbsen 750 g" value="'+esc(pk.name)+'"><div class="meta" id="pkQuelle">'+esc(q)+"</div>";
+ h+='<h3>Kategorie</h3><div class="chips">'+KAT_ORDER.map(function(k){return '<button class="chip'+(KATS[k].name===pk.kategorie?" on":"")+'" data-pk="'+k+'"><i class="pk" style="background:'+KATS[k].farbe+'"></i>'+KATS[k].name+"</button>"}).join("")+"</div>";
+ h+='<h3>Anzahl Packungen</h3><div class="chips">'+[1,2,3,4,5,6].map(function(n){return '<button class="chip'+(pk.n===n?" on":"")+'" data-pn="'+n+'">'+n+"</button>"}).join("")+'</div><div class="stepper"><button id="pkMinus">−</button><b>'+pk.n+'</b><button id="pkPlus">+</button></div>';
+ h+='<h3>MHD von der Packung (optional)</h3><div class="two"><input class="txt" id="pkMhd" type="text" inputmode="numeric" autocomplete="off" placeholder="z. B. 12.03.27 oder 03/2027" value="'+esc(pk.mhd)+'"><input class="txt" id="pkMhdD" type="date" aria-label="MHD auswählen" style="flex:none;width:150px" value="'+esc(kurzDatum(pk.mhd)||"")+'"></div><div class="meta" id="pkMhdInfo"></div>';
+ h+='<input class="txt" id="pkNotiz" type="text" autocomplete="off" placeholder="Notiz (optional)" value="'+esc(pk.notiz)+'">';
+ h+='<button class="btn big" id="pkSave"'+(pk.name.trim()&&(!pk.mhd.trim()||kurzDatum(pk.mhd))?"":" disabled")+">Einlagern: "+pk.n+(pk.n===1?" Packung":" Packungen")+"</button>";
+ h+='<button class="btn3" data-close>Abbrechen</button>';
+ $("#packEinBody").innerHTML=h;
+ mhdInfo();
+ var n=$("#pkName");n.oninput=function(){pk.name=n.value;pk.nameGeaendert=true;pkSpeicherAktiv()};
+ var m=$("#pkMhd");m.oninput=function(){pk.mhd=m.value;var dd=kurzDatum(m.value);if(dd)$("#pkMhdD").value=dd;mhdInfo();pkSpeicherAktiv()};
+ var md=$("#pkMhdD");md.onchange=function(){if(md.value){pk.mhd=dmy(md.value);m.value=pk.mhd}mhdInfo();pkSpeicherAktiv()};
+ $("#pkNotiz").oninput=function(){pk.notiz=this.value};
+}
+function mhdInfo(){var el=$("#pkMhdInfo");if(!el)return;var s=pk.mhd.trim();if(!s){el.textContent="Ohne MHD gilt die übliche Haltbarkeit der Kategorie ab heute.";el.className="meta";return}var d=kurzDatum(s);el.textContent=d?"MHD: "+dmy(d):"Datum nicht erkannt – bitte z. B. 12.03.27 oder 03/2027 eingeben.";el.className="meta"+(d?"":" bad")}
+function pkSpeicherAktiv(){var s=$("#pkSave");if(s)s.disabled=!(pk.name.trim()&&(!pk.mhd.trim()||kurzDatum(pk.mhd)))}
+$("#packEinBody").addEventListener("click",function(e){
+ var t=e.target.closest("button");if(!t||!pk)return;
+ if(t.dataset.pk){pk.kategorie=KATS[t.dataset.pk].name;renderPackEin();return}
+ if(t.dataset.pn){pk.n=+t.dataset.pn;renderPackEin();return}
+ if(t.id==="pkMinus"){pk.n=Math.max(1,pk.n-1);renderPackEin();return}
+ if(t.id==="pkPlus"){pk.n=Math.min(99,pk.n+1);renderPackEin();return}
+ if(t.id==="pkSave")speichernPackEin();
+});
+function speichernPackEin(){
+ if(!pk||!pk.name.trim())return;
+ var mhd=pk.mhd.trim()?kurzDatum(pk.mhd):null,cid=rid();
+ var op={typ:"pack_einlagern",ean:pk.ean,n:pk.n,name:pk.name.trim(),kategorie:pk.kategorie,mhd:mhd,eingelagert_am:isoDay(),chargeId:cid};
+ if(pk.notiz.trim())op.notiz=pk.notiz.trim();
+ doOp(op);closeSheet("#packEinSheet");
+ showUndo("Eingelagert: "+pk.n+" × "+op.name+(mhd?" · MHD "+dmy(mhd):""),{typ:"pack_zuruecknehmen",ean:pk.ean,chargeId:cid,n:pk.n,name:op.name});
+}
+
+/* ---------- Packung entnehmen ---------- */
+var curPack=null,packUndo=null,packLeer=null;
+function openPack(ean){curPack=ean;packUndo=null;packLeer=null;if(!packAt(ean)){handleEan(ean);return}renderPack();openSheet("#packSheet")}
+function entnahmePlan(p,n){ /* welche Chargen würden entnommen (für Rückgängig) */
+ var rest=Math.min(n,p.anzahl),out=[];chargenSort(p.chargen).forEach(function(c){if(rest<=0)return;var x=Math.min(rest,c.anzahl);out.push({id:c.id,mhd:c.mhd||null,anzahl:x,eingelagert_am:c.eingelagert_am});rest-=x});return out;
+}
+function renderPack(){
+ var p=packAt(curPack),h="";
+ if(!p){
+  var bek=eanBekannt(curPack)||{};
+  h='<div class="hero">'+packBadge({kategorie:bek.kategorie||"Gemüse/Beilagen"})+"<div><b>"+esc(packLeer||bek.name||curPack)+' ist aufgebraucht</b><div class="meta" style="margin:2px 0 0">Strichcode '+esc(curPack)+"</div></div></div>";
+  if(packUndo)h+='<button class="btn3" id="pkUndo">↶ Rückgängig</button>';
+  h+='<button class="btn2" id="pkNeu">Wieder einlagern</button><button class="btn3" data-close>Schließen</button>';
+ }else{
+  var fd=packFaelligDatum(p),f=packFaellig(p);
+  h='<div class="hero">'+packBadge(p)+"<div><b>"+esc(p.name)+'</b><div class="meta" style="margin:2px 0 0">'+esc(p.kategorie)+" · Strichcode "+esc(p.ean)+"</div></div></div>";
+  var weitere=(p.chargen||[]).filter(function(c){return c.mhd&&c.mhd!==p.mhd}).length;
+  h+='<div class="rest"><b>noch '+p.anzahl+(p.anzahl===1?" Packung":" Packungen")+"</b><span>eingelagert "+alter(p.eingelagert_am)+(p.mhd?" · MHD "+dmy(p.mhd)+(weitere?" (frühestes von mehreren)":""):" · kein MHD, Frist "+dmy(fd))+"</span>"+(f==="ueber"?'<div class="tag ueber" style="display:inline-block;margin-top:6px">'+(p.mhd?"MHD überschritten":"Verbrauchsfrist überschritten")+"</div>":f==="bald"?'<div class="tag bald" style="display:inline-block;margin-top:6px">bald verbrauchen</div>':"")+(p.notiz?'<div class="meta" style="margin:6px 0 0">'+esc(p.notiz)+"</div>":"")+"</div>";
+  h+='<button class="btn big" id="pk1">1 Packung entnehmen</button>';
+  h+='<div class="two"><button class="btn2" id="pkPlus1">+1 Packung einlagern</button>'+(p.anzahl>1?'<button class="btn2 red" id="pkAll">Alle entnehmen</button>':"")+"</div>";
+  if(packUndo)h+='<button class="btn3" id="pkUndo">↶ Rückgängig</button>';
+  h+='<button class="btn3" data-close>Schließen</button>';
+ }
+ $("#packBody").innerHTML=h;
+ var on=function(id,f){var el=$(id);if(el)el.addEventListener("click",f)};
+ on("#pk1",function(){packEntnehmen(1)});on("#pkAll",function(){packEntnehmen(Infinity)});
+ on("#pkPlus1",function(){var q=packAt(curPack);closeSheet("#packSheet");openPackEin(curPack,{name:q.name,kategorie:q.kategorie,n:1})});
+ on("#pkUndo",function(){doUndo(packUndo);packUndo=null;packLeer=null;renderPack()});
+ on("#pkNeu",function(){var e=curPack,bek=eanBekannt(e)||{};closeSheet("#packSheet");openPackEin(e,{name:bek.name||packLeer||"",kategorie:bek.kategorie})});
+}
+function packEntnehmen(n){
+ var p=packAt(curPack);if(!p)return;
+ var plan=entnahmePlan(p,n),snap=clone(p),eff=plan.reduce(function(s,c){return s+c.anzahl},0);
+ var inv={typ:"pack_zurueck",ean:p.ean,chargen:plan,name:p.name,kategorie:p.kategorie};
+ doOp({typ:"pack_entnehmen",ean:p.ean,n:eff,name:p.name});
+ packUndo=inv;var rest=snap.anzahl-eff;if(rest<=0)packLeer=snap.name;
+ if(rest>0)showUndo("Entnommen: "+eff+" × "+snap.name+" · noch "+rest,inv);else showUndo(snap.name+": aufgebraucht",inv);
+ renderPack();
+}
+
 /* ---------- QR-Scanner (jsQR, lokal) ---------- */
 var stream=null,scanTimer=null,scanMode="code";
 var scanMsg=function(t,bad){var m=$("#scanMsg");m.textContent=t;m.className="msg"+(bad?" bad":"")};
 function stopScan(){clearInterval(scanTimer);scanTimer=null;if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}var v=$("#qrVideo");v.style.display="none";v.srcObject=null}
+function loadZxing(){return window.ZXing?Promise.resolve():new Promise(function(res,rej){var sc=document.createElement("script");sc.src="zxing.min.js";sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
 function loadJsQR(){return window.jsQR?Promise.resolve():new Promise(function(res,rej){var sc=document.createElement("script");sc.src="jsQR.js";sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
 async function startScan(mode){
  scanMode=mode;stopScan();
@@ -421,7 +645,10 @@ async function startScan(mode){
  try{await loadJsQR();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false})}
  catch(e){scanMsg("Die Kamera ist nicht verfügbar oder nicht erlaubt. Erlaube den Kamerazugriff oder wähle den Code von Hand.",true);return}
  var v=$("#qrVideo");v.srcObject=stream;v.style.display="block";try{await v.play()}catch(e){}
- scanMsg(mode==="key"?"Halte die Kamera auf den Schlüssel-QR-Code …":"Halte die Kamera auf den Aufkleber …");
+ $("#eanZeile").style.display=mode==="key"?"none":"flex";$("#eanFeld").value="";
+ scanMsg(mode==="key"?"Halte die Kamera auf den Schlüssel-QR-Code …":"Halte die Kamera auf den Aufkleber oder den Strichcode der Packung …");
+ if(mode!=="key")loadZxing().catch(function(){});
+ var bcLeser=null,bcLetzter="",bcTreffer=0,bcTick=0;
  var c=$("#qrCanvas"),ctx=c.getContext("2d",{willReadFrequently:true});
  scanTimer=setInterval(function(){
   if(v.readyState<2||!v.videoWidth)return;
@@ -432,11 +659,35 @@ async function startScan(mode){
    if(scanMode==="key"){stopScan();closeSheet("#scanSheet");setKey(q.data);return}
    var code=parseCode(q.data);
    if(code){stopScan();closeSheet("#scanSheet");openCode(code)}else scanMsg("Das ist kein Tiefkühl-Aufkleber.",true);
+   return;
+  }
+  if(scanMode==="key"||!window.ZXing)return;
+  bcTick++;
+  var txt=null;
+  try{
+   if(!bcLeser){var hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);hints.set(ZXing.DecodeHintType.TRY_HARDER,true);bcLeser=new ZXing.MultiFormatReader();bcLeser.setHints(hints)}
+   var lum=new Uint8ClampedArray(c.width*c.height),dd=img.data;
+   for(var li=0;li<lum.length;li++)lum[li]=(dd[li*4]*306+dd[li*4+1]*601+dd[li*4+2]*117+512)>>10;
+   var res=bcLeser.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(lum,c.width,c.height))));
+   txt=res&&res.getText();
+  }catch(e){txt=null}
+  if(!txt&&bcTick%2===0){ /* zweiter Versuch mit um 90° gedrehtem Bild (Packung hochkant) */
+   try{var c2=document.createElement("canvas");c2.width=c.height;c2.height=c.width;var x2=c2.getContext("2d");x2.translate(c2.width/2,c2.height/2);x2.rotate(Math.PI/2);x2.drawImage(c,-c.width/2,-c.height/2);
+    var im2=x2.getImageData(0,0,c2.width,c2.height).data,l2=new Uint8ClampedArray(c2.width*c2.height);
+    for(var lj=0;lj<l2.length;lj++)l2[lj]=(im2[lj*4]*306+im2[lj*4+1]*601+im2[lj*4+2]*117+512)>>10;
+    var r2=bcLeser.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(l2,c2.width,c2.height))));txt=r2&&r2.getText();
+   }catch(e2){txt=null}
+  }
+  if(txt){var en=normEan(txt);if(en===bcLetzter)bcTreffer++;else{bcLetzter=en;bcTreffer=1}
+   if(bcTreffer>=2&&eanGueltig(en)){stopScan();closeSheet("#scanSheet");handleEan(en)} /* zweimal gleich gelesen = sicher */
   }
  },180);
 }
 $("#scanBtn").addEventListener("click",function(){startScan("code")});
 $("#scanPick").addEventListener("click",function(){closeSheet("#scanSheet");openPick()});
+function eanVonHand(){var v=$("#eanFeld").value;if(!v.trim())return;var e=normEan(v);if(!eanGueltig(e)){scanMsg("Das ist kein gültiger Strichcode (8, 12 oder 13 Ziffern, Prüfziffer muss stimmen).",true);return}stopScan();closeSheet("#scanSheet");handleEan(e)}
+$("#eanOk").addEventListener("click",eanVonHand);
+$("#eanFeld").addEventListener("keydown",function(e){if(e.key==="Enter")eanVonHand()});
 function openPick(){
  var h="<h2>Code auswählen</h2><div class=\"meta\">Belegte Codes sind ausgefüllt, freie umrandet.</div>";
  KAT_ORDER.forEach(function(k){h+="<h3>"+KATS[k].name+"</h3><div class=\"chips\">"+allCodes(k).map(function(c){var on=!!itemAt(c),f=KATS[k];return'<button class="chip code" data-c="'+c+'" style="'+(on?"background:"+f.farbe+";color:"+f.text+";border-color:"+(f.farbe==="#ffffff"?"#888":f.farbe):"border-color:"+(f.farbe==="#ffffff"?"#aaa":f.farbe))+'">'+c+"</button>"}).join("")+"</div>"});
@@ -503,7 +754,7 @@ window.addEventListener("online",function(){scheduleSync(100)});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")scheduleSync(100)});
 setInterval(function(){if(document.visibilityState==="visible"&&getToken()&&!syncing)sync()},60000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
-window.__tk={get view(){return view},get queue(){return queue},get base(){return base},sync:sync,openCode:openCode,openEin:openEin,encryptEnv:encryptEnv,decryptEnv:decryptEnv,applyOp:applyOp,get syncState(){return syncState}};
+window.__tk={get view(){return view},handleEan:handleEan,openPack:openPack,normEan:normEan,eanGueltig:eanGueltig,kurzDatum:kurzDatum,packFaelligDatum:packFaelligDatum,get queue(){return queue},get base(){return base},sync:sync,openCode:openCode,openEin:openEin,encryptEnv:encryptEnv,decryptEnv:decryptEnv,applyOp:applyOp,get syncState(){return syncState}};
 
 /* ---------- Start ---------- */
 recompute();render();
