@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tiefkühler">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<link rel="icon" type="image/png" href="icon-192.png?v=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f2f2f7">
+<title>Tiefkühler</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;background:#f2f2f7;color:#000;padding:0 10px calc(110px + env(safe-area-inset-bottom));}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 2px 10px}
+h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
+.sub{font-size:13px;color:#8e8e93;margin-top:2px}
+.sub.bad{color:#d70015}.sub.warn{color:#b25000}
+.pill{background:#e3effc;color:#0a66d6;border:1px solid #c9ddf6;border-radius:30px;padding:10px 14px;font-size:14px;font-weight:600;white-space:nowrap;font-family:inherit}
+.sum{display:flex;gap:8px;margin-bottom:10px}
+.sum div{flex:1;background:#fff;border-radius:16px;padding:10px 8px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.sum b{display:block;font-size:22px}.sum span{font-size:12px;color:#8e8e93}
+.sum .due b{color:#b25000}
+.seg{display:flex;background:#e3e3e8;border-radius:12px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;height:36px;font-size:14px;font-weight:600;font-family:inherit;color:#3a3a3c}
+.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);color:#000}
+.card{background:#fff;border-radius:20px;padding:6px 10px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.kh{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;padding:8px 2px 4px}
+.kh i{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid rgba(0,0,0,.25)}
+.kh span{color:#8e8e93;font-weight:500;font-size:13px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #f0f0f3;cursor:pointer}
+.kh+.row{border-top:0}
+.badge{flex:none;min-width:58px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;border:1px solid rgba(0,0,0,.18)}
+.info{flex:1;min-width:0}
+.info b{display:block;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info span{display:block;font-size:13px;color:#3a3a3c;margin-top:2px}
+.info small{display:block;font-size:12px;color:#8e8e93;margin-top:1px}
+.tag{flex:none;font-size:12px;font-weight:700;border-radius:8px;padding:4px 7px}
+.tag.bald{background:#fff1d6;color:#b25000}.tag.ueber{background:#ffe0e0;color:#d70015}
+.empty{text-align:center;color:#8e8e93;font-size:15px;padding:30px 10px;line-height:1.5}
+.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:24px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,rgba(242,242,247,0),#f2f2f7 40%);z-index:5}
+.btn{display:block;width:100%;background:#34c759;color:#fff;border:0;border-radius:18px;height:58px;font-size:19px;font-weight:700;font-family:inherit}
+.btn:active,.btn2:active,.btn3:active,.chip:active,.item:active{filter:brightness(.92)}
+.btn:disabled,.btn2:disabled,.btn3:disabled{opacity:.4}
+.bottom .scan{flex:1.25}.bottom .ein{flex:1;background:#0a66d6}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end;z-index:10}
+.sheet.open{display:flex}
+.panel{background:#f2f2f7;border-radius:22px 22px 0 0;width:100%;max-height:92vh;overflow:auto;padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
+.panel h2{font-size:21px;margin-bottom:6px}
+.panel h3{font-size:14px;color:#6c6c70;text-transform:uppercase;letter-spacing:.3px;margin:14px 2px 6px;font-weight:600}
+.meta{color:#8e8e93;font-size:13px;margin-bottom:10px;line-height:1.4}
+.btn2{display:block;width:100%;background:#0a66d6;color:#fff;border:0;border-radius:14px;height:50px;font-size:17px;font-weight:600;font-family:inherit;margin-bottom:8px}
+.btn3{display:block;width:100%;background:#e5e5ea;color:#000;border:0;border-radius:14px;height:48px;font-size:16px;font-family:inherit;margin-bottom:8px}
+.big{height:72px;font-size:22px;border-radius:20px;margin-bottom:10px}
+.two{display:flex;gap:8px}.two>*{flex:1}
+.red{background:#ff3b30;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1.5px solid #d1d1d6;background:#fff;border-radius:12px;min-width:50px;height:46px;padding:0 12px;font-size:16px;font-weight:600;font-family:inherit;color:#1c1c1e}
+.chip.on{border-color:#0a66d6;background:#e3effc;color:#0a66d6}
+.chip.code{min-width:62px;font-weight:800}
+.items{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.item{border:1.5px solid #d1d1d6;background:#fff;border-radius:14px;min-height:58px;padding:6px 8px;font-size:15px;font-weight:600;font-family:inherit;color:#1c1c1e;text-align:left;line-height:1.2}
+.item small{display:block;font-weight:500;color:#8e8e93;font-size:12px;margin-top:2px}
+.item.on{border-color:#0a66d6;background:#e3effc}
+.stepper{display:flex;align-items:center;gap:8px;margin-top:8px}
+.stepper button{width:56px;height:46px;border-radius:12px;border:1.5px solid #d1d1d6;background:#fff;font-size:24px;font-family:inherit}
+.stepper b{font-size:22px;min-width:40px;text-align:center}
+input.txt{width:100%;height:48px;border:1px solid #d1d1d6;border-radius:12px;padding:0 12px;font-size:16px;font-family:inherit;background:#fff;margin-bottom:8px;-webkit-appearance:none}
+.hero{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.hero .badge{min-width:86px;height:58px;font-size:26px;border-radius:14px}
+.hero b{font-size:20px;display:block;line-height:1.2}
+.rest{background:#fff;border-radius:16px;padding:12px;text-align:center;margin-bottom:10px}
+.rest b{font-size:26px;display:block}.rest span{font-size:13px;color:#6c6c70}
+.line{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:14px;line-height:1.35}
+.line i{color:#8e8e93;font-style:normal}
+.undo{position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));background:#1c1c1e;color:#fff;border-radius:14px;padding:12px 12px 12px 14px;display:none;align-items:center;gap:10px;z-index:20;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.undo.open{display:flex}.undo span{flex:1}
+.undo button{background:none;border:0;color:#64d2ff;font-size:16px;font-weight:700;font-family:inherit;padding:6px}
+.msg{font-size:14px;min-height:18px;margin:4px 2px 10px;line-height:1.4}
+.msg.bad{color:#d70015}.msg.ok{color:#248a3d}
+.toggle{background:none;border:0;color:#0a66d6;font-size:15px;font-family:inherit;padding:8px 2px}
+video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:#000;margin-bottom:10px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Tiefkühler</h1><div class="sub" id="sub"></div></div>
+  <button class="pill" id="setBtn">⚙︎ Einstellungen</button>
+</header>
+<div class="sum" id="sum"></div>
+<div class="seg" id="seg"><button data-a="kat">Nach Kategorie</button><button data-a="faellig">Nach Fälligkeit</button></div>
+<main id="list"></main>
+<div class="bottom"><button class="btn scan" id="scanBtn">📷 Code scannen</button><button class="btn ein" id="einBtn">＋ Einlagern</button></div>
+<div class="undo" id="undoBar"><span id="undoTxt"></span><button id="undoBtn">Rückgängig</button></div>
+
+<div class="sheet" id="scanSheet"><div class="panel"><h2 id="scanTitle">Code scannen</h2><div class="msg" id="scanMsg"></div>
+<video id="qrVideo" playsinline muted></video><canvas id="qrCanvas" style="display:none"></canvas>
+<button class="btn3" id="scanPick">Code von Hand auswählen</button><button class="btn3" data-close>Abbrechen</button></div></div>
+
+<div class="sheet" id="codeSheet"><div class="panel" id="codeBody"></div></div>
+<div class="sheet" id="einSheet"><div class="panel" id="einBody"></div></div>
+<div class="sheet" id="pickSheet"><div class="panel" id="pickBody"></div></div>
+<div class="sheet" id="setSheet"><div class="panel" id="setBody"></div></div>
+
+<script>
+"use strict";
+var VERSION="2e3d03899b";
+var REPO="9jvg9bp28d-hub/tiefkuehl", BRANCH="daten", FILE="bestand.enc.json";
+var API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
+var LS={key:"tk-key",token:"tk-token",base:"tk-base",queue:"tk-queue",hinweise:"tk-hinweise",ansicht:"tk-ansicht",undo:"tk-undo"};
+var KATS={
+ F:{name:"Fleisch",farbe:"#e53935",text:"#fff",n:20,monate:3},
+ H:{name:"Geflügel",farbe:"#fbc02d",text:"#000",n:20,monate:3},
+ T:{name:"Gemüse/Beilagen",farbe:"#43a047",text:"#fff",n:15,monate:6},
+ M:{name:"Meal Prep",farbe:"#fb8c00",text:"#000",n:5,monate:3},
+ S:{name:"Fisch",farbe:"#1e88e5",text:"#fff",n:3,monate:3},
+ B:{name:"Brot",farbe:"#ffffff",text:"#000",n:2,monate:1}};
+var KAT_ORDER=["F","H","T","M","S","B"];
+var G=["100 g","150 g","200 g","250 g","500 g"], ST=["1 Stück","1 Portion","1/4 Blech"];
+/* Auswahlliste vom Chefkoch (Stand 15.12.2026, noch mit Michael abzustimmen). r = Rezept-Slug aus /workspace/rezepte, m = abweichende Haltbarkeit in Monaten */
+var KATALOG={
+ F:[{n:"Rinderhack 5 %",g:"200 g",gs:["200 g","250 g","400 g","500 g"],p:4},{n:"Gemischtes Hack",g:"500 g",gs:["400 g","500 g"],p:1}],
+ H:[{n:"Hähnchenbrust",g:"200 g",gs:["150 g","200 g","250 g"],p:4},{n:"Putenbrust",g:"200 g",gs:["150 g","200 g","250 g"],p:2}],
+ T:[{n:"TK-Brokkoli",g:"200 g",p:1},{n:"TK-Bohnen",g:"200 g",p:1},{n:"TK-Erbsen",g:"200 g",p:1},{n:"TK-Gemüsemischung",g:"200 g",p:1},{n:"Gekochter Reis",g:"150 g",gs:["150 g","300 g"],p:2,m:3}],
+ M:[{n:"Hack-Burritos",g:"1 Stück",p:4,r:"hack-burritos-zum-einfrieren"},{n:"Chili con Carne",g:"1 Portion",p:1,r:"chili-con-carne"},{n:"Wikingertopf mit Hackbällchen",g:"1 Portion",p:1,r:"wikingertopf-leicht"},{n:"Thunfisch-Schüttelpizza",g:"1/4 Blech",p:1,r:"thunfisch-schuettelpizza-mit-schinken-und-haferflocken"},{n:"Hähnchen-Kartoffel-Blech",g:"1 Portion",p:1,r:"haehnchen-kartoffel-blech"},{n:"Kartoffel-Hack-Auflauf",g:"1 Portion",p:1,r:"kartoffel-hack-auflauf-bacon-ei-quark"},{n:"Ofenpfannkuchen Schinken/Käse",g:"1/4 Blech",p:1,r:"ofenpfannkuchen-mit-schinken-und-kaese"},{n:"High-Protein-Hähnchen-Nuggets",g:"1 Portion (6 Stück)",p:1,r:"high-protein-haehnchen-nuggets"}],
+ S:[{n:"Garnelen TK",g:"250 g",p:1},{n:"Lachsfilet",g:"100 g",gs:["100 g","200 g"],p:2}],
+ B:[{n:"Brötchen",g:"1 Stück",p:4},{n:"High-Protein-Semmel",g:"1 Stück",p:2,r:"high-protein-semmel"},{n:"Wraps",g:"1 Stück",gs:["1 Stück","1 Packung"],p:6}]};
+
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+var clone=function(o){return JSON.parse(JSON.stringify(o))};
+var lsGet=function(k){try{return localStorage.getItem(k)}catch(e){return null}};
+var lsSet=function(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}};
+var rid=function(){var a=new Uint8Array(8);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return("0"+b.toString(16)).slice(-2)}).join("")};
+var pad=function(n){return("0"+n).slice(-2)};
+function isoDay(d){d=d||new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function nowIso(){var d=new Date(),o=-d.getTimezoneOffset();return isoDay(d)+"T"+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())+(o>=0?"+":"-")+pad(Math.floor(Math.abs(o)/60))+":"+pad(Math.abs(o)%60)}
+function addMonths(iso,m){var p=iso.split("-").map(Number),y=p[0],mo=p[1]-1+m,d=p[2];y+=Math.floor(mo/12);mo=((mo%12)+12)%12;var last=new Date(y,mo+1,0).getDate();return y+"-"+pad(mo+1)+"-"+pad(Math.min(d,last))}
+function daysBetween(a,b){var pa=a.split("-").map(Number),pb=b.split("-").map(Number);return Math.round((Date.UTC(pb[0],pb[1]-1,pb[2])-Date.UTC(pa[0],pa[1]-1,pa[2]))/864e5)}
+function dmy(iso,short){var p=iso.split("-");return p[2]+"."+p[1]+"."+(short?"":p[0])}
+function alter(iso){var t=daysBetween(iso,isoDay());if(t<=0)return"heute";if(t===1)return"gestern";if(t<14)return"vor "+t+" Tagen";if(t<60)return"vor "+Math.round(t/7)+" Wochen";return"vor "+Math.round(t/30.4)+" Monaten"}
+function katOf(code){return String(code).charAt(0)}
+function allCodes(k){var a=[];for(var i=1;i<=KATS[k].n;i++)a.push(k+"-"+pad(i));return a}
+function parseCode(s){var m=String(s||"").trim().match(/(?:#|^)\s*([FHTMSB])-?(\d{1,2})\s*$/i);if(!m)return null;return m[1].toUpperCase()+"-"+pad(parseInt(m[2],10))}
+function gramm(gr){var m=String(gr).match(/^(\d+(?:[.,]\d+)?)\s*(g|kg)$/i);if(!m)return null;var v=parseFloat(m[1].replace(",","."));return m[2].toLowerCase()==="kg"?v*1000:v}
+function mengeText(it){var g=gramm(it.portionsgroesse),s=it.portionen_rest+" × "+it.portionsgroesse;if(g&&it.portionen_rest>1)s+=" = "+fmtG(g*it.portionen_rest);return s}
+function fmtG(g){return g>=1000?(g/1000).toLocaleString("de-DE")+" kg":Math.round(g)+" g"}
+function badge(code,cls){var k=KATS[katOf(code)]||{farbe:"#ccc",text:"#000"};return '<span class="badge'+(cls?" "+cls:"")+'" style="background:'+k.farbe+';color:'+k.text+'">'+esc(code)+"</span>"}
+function faellig(it){var t=daysBetween(isoDay(),it.verbrauchen_bis);return t<0?"ueber":(t<=14?"bald":"")}
+
+/* ---------- Zustand: Basis (letzter bekannter Stand vom Server) + Warteschlange eigener Änderungen ---------- */
+function leer(){return{v:1,schema:"tiefkuehl-bestand-1",aktualisiert:null,bestand:[],verlauf:[],op_ids:[]}}
+function norm(d){d=d||leer();d.bestand=d.bestand||[];d.verlauf=d.verlauf||[];d.op_ids=d.op_ids||[];return d}
+var base={sha:null,salt:null,data:leer()},queue=[],view=leer(),hinweise=[];
+try{var b0=JSON.parse(lsGet(LS.base));if(b0&&b0.data)base=b0;base.data=norm(base.data)}catch(e){}
+try{queue=JSON.parse(lsGet(LS.queue))||[]}catch(e){queue=[]}
+try{hinweise=JSON.parse(lsGet(LS.hinweise))||[]}catch(e){hinweise=[]}
+var geraet=/iPhone/.test(navigator.userAgent)?"iPhone":/iPad/.test(navigator.userAgent)?"iPad":"Browser";
+function saveBase(){lsSet(LS.base,JSON.stringify(base))}
+function saveQ(){lsSet(LS.queue,JSON.stringify(queue))}
+function sortB(d){d.bestand.sort(function(a,b){return a.code<b.code?-1:1})}
+/* Wendet eine Änderung auf einen Stand an. Idempotent über op_ids; Konflikte werden gesammelt, nie still überschrieben. */
+function applyOp(d,op,konf){
+ if(d.op_ids.indexOf(op.id)>=0)return;
+ d.op_ids.push(op.id);if(d.op_ids.length>500)d.op_ids=d.op_ids.slice(-500);
+ var i=-1;for(var j=0;j<d.bestand.length;j++)if(d.bestand[j].code===op.code){i=j;break}
+ var it=i>=0?d.bestand[i]:null;
+ var log=function(a,x){var e={zeit:op.t,code:op.code,aktion:a,geraet:op.geraet};for(var k in x)e[k]=x[k];d.verlauf.push(e);if(d.verlauf.length>300)d.verlauf=d.verlauf.slice(-300)};
+ var kf=function(t){log("konflikt",{text:t});if(konf)konf.push({zeit:op.t,code:op.code,text:t})};
+ if(op.typ==="einlagern"){
+  if(!it){d.bestand.push(clone(op.item));sortB(d);log("eingelagert",{name:op.item.name,portionen:op.item.portionen_rest,portionsgroesse:op.item.portionsgroesse})}
+  else if(it.id!==op.item.id)kf(op.code+": „"+op.item.name+"“ nicht eingelagert – der Code ist auf einem anderen Gerät schon mit „"+it.name+"“ belegt.");
+ }else if(op.typ==="entnehmen"){
+  if(it&&it.id===op.itemId){var n=Math.min(op.n,it.portionen_rest);it.portionen_rest-=n;log(it.portionen_rest>0?"entnommen":"aufgebraucht",{name:it.name,portionen:n,rest:it.portionen_rest});if(it.portionen_rest<=0)d.bestand.splice(i,1)}
+  else kf(op.code+": Entnahme nicht verbucht – die Packung war auf einem anderen Gerät schon ausgebucht.");
+ }else if(op.typ==="zuruecklegen"){
+  if(it&&it.id===op.itemId){it.portionen_rest+=op.n;log("rückgängig",{name:it.name,portionen:op.n,rest:it.portionen_rest})}
+  else if(!it){var s=clone(op.snapshot);s.portionen_rest=op.n;d.bestand.push(s);sortB(d);log("rückgängig",{name:s.name,portionen:op.n,rest:op.n})}
+  else kf(op.code+": Rückgängig nicht möglich – der Code ist inzwischen mit „"+it.name+"“ belegt.");
+ }else if(op.typ==="entfernen"){
+  if(it&&it.id===op.itemId){d.bestand.splice(i,1);log("rückgängig",{name:it.name,text:"Einlagern zurückgenommen"})}
+ }
+}
+function recompute(){view=clone(base.data);queue.forEach(function(op){applyOp(view,op,null)})}
+function itemAt(code){for(var i=0;i<view.bestand.length;i++)if(view.bestand[i].code===code)return view.bestand[i];return null}
+
+/* ---------- Verschlüsselung (AES-256-GCM, PBKDF2-SHA256 600.000, wie data.enc.json der Trainings-App) ---------- */
+var keyCache={};
+var b64d=function(t){return Uint8Array.from(atob(t),function(c){return c.charCodeAt(0)})};
+var b64e=function(u){var s="";for(var i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+async function derive(pw,salt,iter){
+ var ck=salt+":"+iter+":"+pw.length+pw.slice(-3);if(keyCache[ck]&&keyCache[ck].pw===pw)return keyCache[ck].k;
+ var km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+ var k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64d(salt),iterations:iter,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+ keyCache[ck]={pw:pw,k:k};return k;
+}
+async function decryptEnv(env,pw){var k=await derive(pw,env.salt,env.iter);var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(env.iv)},k,b64d(env.ct));return JSON.parse(new TextDecoder().decode(pt))}
+async function encryptEnv(obj,pw,salt){
+ salt=salt||b64e(crypto.getRandomValues(new Uint8Array(16)));var iv=crypto.getRandomValues(new Uint8Array(12));
+ var k=await derive(pw,salt,600000);var ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(obj))));
+ return{v:1,kdf:"PBKDF2-SHA256",iter:600000,cipher:"AES-256-GCM",salt:salt,iv:b64e(iv),ct:b64e(ct)};
+}
+
+/* ---------- Synchronisierung über die GitHub-Contents-API (Branch "daten") ---------- */
+var getKey=function(){return lsGet(LS.key)}, getToken=function(){return lsGet(LS.token)};
+var syncing=false,syncAgain=false,syncState=base.sha?"alt":"",lastSync=null,syncTimer=null;
+function hdr(){var h={"Accept":"application/vnd.github+json"},t=getToken();if(t)h.Authorization="Bearer "+t;return h}
+async function getRemote(){
+ var r;try{r=await fetch(API+"?ref="+BRANCH,{headers:hdr(),cache:"no-store"})}catch(e){throw{kind:"offline"}}
+ if(r.status===404)return{sha:null,enc:null};
+ if(r.status===401)throw{kind:"token"};
+ if(!r.ok)throw{kind:"server",status:r.status};
+ var j=await r.json();return{sha:j.sha,enc:JSON.parse(atob(String(j.content).replace(/\s/g,"")))};
+}
+async function putRemote(env,sha){
+ var body={message:"Bestand aktualisiert",content:btoa(JSON.stringify(env)),branch:BRANCH};if(sha)body.sha=sha;
+ var h=hdr();h["Content-Type"]="application/json";
+ try{return await fetch(API,{method:"PUT",headers:h,body:JSON.stringify(body),cache:"no-store"})}catch(e){throw{kind:"offline"}}
+}
+function scheduleSync(ms){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms==null?400:ms)}
+async function sync(){
+ if(syncing){syncAgain=true;return}
+ var pw=getKey();if(!pw||!window.crypto||!crypto.subtle)return;
+ syncing=true;renderSub();
+ var fertig=false;
+ try{
+  for(var versuch=0;versuch<6&&!fertig;versuch++){
+   var r=await getRemote(),data;
+   if(r.enc){try{data=norm(await decryptEnv(r.enc,pw))}catch(e){throw{kind:"schluessel"}}}else data=leer();
+   var senden=queue.slice();
+   if(!senden.length||!getToken()){base={sha:r.sha,salt:r.enc?r.enc.salt:null,data:data};saveBase();fertig=true;break}
+   var konf=[],d=clone(data);senden.forEach(function(op){applyOp(d,op,konf)});d.aktualisiert=nowIso();
+   var env=await encryptEnv(d,pw,r.enc?r.enc.salt:null);
+   var p=await putRemote(env,r.sha);
+   if(p.status===409||p.status===422)continue; /* anderes Gerät war schneller: neu laden und eigene Änderungen erneut anwenden */
+   if(!p.ok)throw{kind:p.status===401?"token":(p.status===403||p.status===404)?"recht":"server",status:p.status};
+   var pj=await p.json();base={sha:pj.content.sha,salt:env.salt,data:d};saveBase();
+   var ids={};senden.forEach(function(o){ids[o.id]=1});queue=queue.filter(function(o){return!ids[o.id]});saveQ();
+   if(konf.length){hinweise=konf.concat(hinweise).slice(0,30);lsSet(LS.hinweise,JSON.stringify(hinweise));showUndo(konf.length===1?konf[0].text:konf.length+" Konflikte – siehe Einstellungen",null,9000)}
+   if(!queue.length)fertig=true;
+  }
+  syncState=fertig?"ok":"konflikt";if(fertig)lastSync=new Date();
+ }catch(e){syncState=e&&e.kind?e.kind:"offline"}
+ syncing=false;recompute();render();
+ if(syncAgain){syncAgain=false;scheduleSync(200)}
+}
+
+/* ---------- Anzeige ---------- */
+var ansicht=lsGet(LS.ansicht)||"kat";
+function statusText(){
+ var n=queue.length,w=n===1?"1 Änderung":n+" Änderungen",hm=function(d){return pad(d.getHours())+":"+pad(d.getMinutes())};
+ if(!getKey())return["Schlüssel fehlt – bitte in den Einstellungen einlesen","bad"];
+ if(syncing)return["Synchronisiere …",""];
+ if(syncState==="schluessel")return["Der Schlüssel passt nicht zum Bestand","bad"];
+ if(syncState==="token")return["Token ungültig oder abgelaufen – "+(n?w+" warten":"bitte prüfen"),"bad"];
+ if(syncState==="recht")return["Token darf nicht schreiben – "+(n?w+" warten":"bitte prüfen"),"bad"];
+ if(n&&!getToken())return[w+" nur auf diesem Gerät – Token fehlt","warn"];
+ if(syncState==="offline")return[n?"Offline – "+w+" warten auf Netz":"Offline – letzter bekannter Stand","warn"];
+ if(syncState==="server"||syncState==="konflikt")return["GitHub antwortet nicht wie erwartet – "+(n?w+" warten":"versuche es später"),"warn"];
+ if(n)return[w+" warten …","warn"];
+ if(lastSync)return["Synchronisiert "+hm(lastSync)+(getToken()?"":" (nur lesen)"),""];
+ return["Letzter Stand vom Gerät",""];
+}
+function renderSub(){var s=statusText(),el=$("#sub");el.textContent=s[0];el.className="sub "+s[1]}
+function rowHtml(it){
+ var f=faellig(it);
+ return '<div class="row" data-code="'+esc(it.code)+'">'+badge(it.code)+'<div class="info"><b>'+esc(it.name)+"</b><span>"+esc(mengeText(it))+"</span><small>eingefroren "+alter(it.eingefroren_am)+" · bis "+dmy(it.verbrauchen_bis,false)+"</small></div>"+(f==="ueber"?'<span class="tag ueber">überfällig</span>':f==="bald"?'<span class="tag bald">bald</span>':"")+"</div>";
+}
+function render(){
+ renderSub();
+ var b=view.bestand,por=0,due=0;b.forEach(function(it){por+=it.portionen_rest;if(faellig(it))due++});
+ $("#sum").innerHTML='<div><b>'+b.length+"</b><span>Codes belegt</span></div><div><b>"+por+'</b><span>Portionen</span></div><div class="due"><b>'+due+"</b><span>bald fällig</span></div>";
+ Array.prototype.forEach.call(document.querySelectorAll("#seg button"),function(x){x.classList.toggle("on",x.dataset.a===ansicht)});
+ var h="";
+ if(!b.length)h='<div class="empty">Noch nichts eingelagert.<br>Scanne einen Aufkleber oder tippe auf „Einlagern“.</div>';
+ else if(ansicht==="kat"){
+  KAT_ORDER.forEach(function(k){
+   var its=b.filter(function(x){return katOf(x.code)===k}).sort(function(x,y){return x.eingefroren_am<y.eingefroren_am?-1:x.eingefroren_am>y.eingefroren_am?1:(x.code<y.code?-1:1)});
+   if(!its.length)return;var p=0;its.forEach(function(x){p+=x.portionen_rest});
+   h+='<div class="card"><div class="kh"><i style="background:'+KATS[k].farbe+'"></i>'+KATS[k].name+" <span>"+its.length+" Codes · "+p+" Portionen</span></div>"+its.map(rowHtml).join("")+"</div>";
+  });
+ }else{
+  var s=b.slice().sort(function(x,y){return x.verbrauchen_bis<y.verbrauchen_bis?-1:x.verbrauchen_bis>y.verbrauchen_bis?1:(x.code<y.code?-1:1)});
+  h='<div class="card">'+s.map(rowHtml).join("")+"</div>";
+ }
+ $("#list").innerHTML=h;
+}
+$("#seg").addEventListener("click",function(e){var x=e.target.closest("button");if(!x)return;ansicht=x.dataset.a;lsSet(LS.ansicht,ansicht);render()});
+$("#list").addEventListener("click",function(e){var r=e.target.closest(".row");if(r)openCode(r.dataset.code)});
+document.addEventListener("click",function(e){if(e.target.matches("[data-close]")){var s=e.target.closest(".sheet");closeSheet(s)}});
+function openSheet(id){$("#undoBar").classList.remove("open");$(id).classList.add("open")}
+function closeSheet(s){if(typeof s==="string")s=$(s);if(!s)return;s.classList.remove("open");if(s.id==="scanSheet")stopScan();if(s.id==="codeSheet"&&codeUndo)showUndo(codeUndoText,codeUndo,6000)}
+Array.prototype.forEach.call(document.querySelectorAll(".sheet"),function(s){s.addEventListener("click",function(e){if(e.target===s)closeSheet(s)})});
+
+/* ---------- Rückgängig ---------- */
+var undoInfo=null,undoT=null;
+function showUndo(text,inv,ms){undoInfo=inv;$("#undoTxt").textContent=text;$("#undoBtn").style.display=inv?"":"none";$("#undoBar").classList.add("open");clearTimeout(undoT);undoT=setTimeout(function(){$("#undoBar").classList.remove("open");undoInfo=null},ms||8000)}
+function doUndo(inv){if(!inv)return;doOp(inv);$("#undoBar").classList.remove("open");undoInfo=null;codeUndo=null}
+$("#undoBtn").addEventListener("click",function(){var inv=undoInfo;doUndo(inv);if($("#codeSheet").classList.contains("open"))renderCode();showUndo("Rückgängig gemacht",null,2500)});
+function doOp(op){op.id=rid();op.t=nowIso();op.geraet=geraet;queue.push(op);saveQ();recompute();render();scheduleSync()}
+
+/* ---------- Code-Ansicht: Entnehmen ---------- */
+var curCode=null,codeUndo=null,codeLeer=null,codeUndoText="";
+function openCode(code){
+ curCode=code;codeUndo=null;codeLeer=null;
+ if(!itemAt(code)){openEin(code);return}
+ renderCode();openSheet("#codeSheet");
+}
+function renderCode(){
+ var it=itemAt(curCode),h="";
+ if(!it){
+  h='<div class="hero">'+badge(curCode)+"<div><b>"+esc(curCode)+' ist frei</b><div class="meta" style="margin:2px 0 0">'+(codeLeer?esc(codeLeer)+" aufgebraucht – der Aufkleber kann wieder verwendet werden.":"Kein Inhalt eingetragen.")+"</div></div></div>";
+  if(codeUndo)h+='<button class="btn3" id="cUndo">↶ Rückgängig</button>';
+  h+='<button class="btn2" id="cNeu">Neu einlagern</button><button class="btn3" data-close>Schließen</button>';
+ }else{
+  var g=gramm(it.portionsgroesse);
+  h='<div class="hero">'+badge(it.code)+"<div><b>"+esc(it.name)+'</b><div class="meta" style="margin:2px 0 0">'+KATS[katOf(it.code)].name+(it.rezept?" · Rezept: "+esc(it.rezept):"")+"</div></div></div>";
+  h+='<div class="rest"><b>noch '+esc(mengeText(it))+"</b><span>eingefroren am "+dmy(it.eingefroren_am)+" ("+alter(it.eingefroren_am)+") · verbrauchen bis "+dmy(it.verbrauchen_bis)+"</span>"+(faellig(it)==="ueber"?'<div class="tag ueber" style="display:inline-block;margin-top:6px">Verbrauchsdatum überschritten</div>':faellig(it)==="bald"?'<div class="tag bald" style="display:inline-block;margin-top:6px">bald verbrauchen</div>':"")+(it.notiz?'<div class="meta" style="margin:6px 0 0">'+esc(it.notiz)+"</div>":"")+"</div>";
+  h+='<button class="btn big" id="c1">1 Portion entnehmen</button>';
+  h+='<div class="two"><button class="btn2" id="c2"'+(it.portionen_rest<2?" disabled":"")+'>2 Portionen</button><button class="btn2 red" id="cAll">Alles entnehmen</button></div>';
+  if(codeUndo)h+='<button class="btn3" id="cUndo">↶ Rückgängig</button>';
+  h+='<button class="btn3" data-close>Schließen</button>';
+ }
+ $("#codeBody").innerHTML=h;
+ var on=function(id,f){var el=$(id);if(el)el.addEventListener("click",f)};
+ on("#c1",function(){entnehmen(1)});on("#c2",function(){entnehmen(2)});on("#cAll",function(){entnehmen(Infinity)});
+ on("#cUndo",function(){doUndo(codeUndo);codeLeer=null;renderCode()});
+ on("#cNeu",function(){closeSheet("#codeSheet");openEin(curCode)});
+}
+function entnehmen(n){
+ var it=itemAt(curCode);if(!it)return;var eff=Math.min(n,it.portionen_rest),snap=clone(it);
+ var inv={typ:"zuruecklegen",code:it.code,itemId:it.id,n:eff,snapshot:snap};
+ doOp({typ:"entnehmen",code:it.code,itemId:it.id,n:eff});
+ codeUndo=inv;var rest=snap.portionen_rest-eff;
+ if(rest<=0)codeLeer=snap.name;
+ codeUndoText=rest>0?"Entnommen: "+eff+" × "+snap.portionsgroesse+" "+snap.name+" · noch "+rest:snap.code+" ist jetzt frei";
+ renderCode();
+}
+
+/* ---------- Einlagern ---------- */
+var ein=null;
+function freeCodes(k){return allCodes(k).filter(function(c){return!itemAt(c)})}
+function openEin(code){
+ ein={code:code||null,item:-1,name:"",frei:false,gr:"",p:1,datum:isoDay(),notiz:"",zeigCodes:!code,zeigDatum:false};
+ renderEin();openSheet("#einSheet");$("#einSheet .panel").scrollTop=0;
+}
+function waehleItem(i){var k=katOf(ein.code),x=KATALOG[k][i];ein.item=i;ein.frei=false;ein.name=x.n;ein.gr=x.g;ein.p=x.p||1}
+function haltbar(){var k=katOf(ein.code),x=ein.item>=0?KATALOG[k][ein.item]:null;return(x&&x.m)||KATS[k].monate}
+function renderEin(){
+ var h="<h2>Einlagern</h2>";
+ if(ein.code&&!ein.zeigCodes){
+  h+='<div class="hero">'+badge(ein.code)+"<div><b>"+KATS[katOf(ein.code)].name+'</b><button class="toggle" id="eCode">Anderen Code wählen</button></div></div>';
+ }else{
+  h+='<div class="meta">Welcher Aufkleber kommt drauf? Freie Codes:</div>';
+  KAT_ORDER.forEach(function(k){var f=freeCodes(k);h+='<h3>'+KATS[k].name+" ("+f.length+" frei)</h3><div class=\"chips\">"+f.map(function(c){return'<button class="chip code" data-c="'+c+'" style="border-color:'+(KATS[k].farbe==="#ffffff"?"#aaa":KATS[k].farbe)+'">'+c+"</button>"}).join("")+(f.length?"":'<span class="meta">Alle belegt</span>')+"</div>"});
+  h+='<div style="height:10px"></div><button class="btn3" data-close>Abbrechen</button>';
+  $("#einBody").innerHTML=h;return wireEin();
+ }
+ var k=katOf(ein.code),kat=KATALOG[k]||[];
+ h+="<h3>Inhalt</h3><div class=\"items\">"+kat.map(function(x,i){return'<button class="item'+(ein.item===i?" on":"")+'" data-i="'+i+'">'+esc(x.n)+"<small>"+esc(x.g)+(x.r?" · Rezept":"")+"</small></button>"}).join("")+'<button class="item'+(ein.frei?" on":"")+'" data-i="frei">Anderes …<small>freier Name</small></button></div>';
+ if(ein.frei)h+='<input class="txt" id="eName" style="margin-top:8px" placeholder="Was ist drin?" value="'+esc(ein.name)+'">';
+ if(ein.name||ein.frei){
+  h+="<h3>Portionen</h3><div class=\"chips\">"+[1,2,3,4,5,6,8].map(function(n){return'<button class="chip'+(ein.p===n?" on":"")+'" data-p="'+n+'">'+n+"</button>"}).join("")+'</div><div class="stepper"><button id="pMinus">−</button><b id="pVal">'+ein.p+'</b><button id="pPlus">+</button></div>';
+  var x=ein.item>=0?kat[ein.item]:null,gs=(x&&x.gs)||(x?(gramm(x.g)?G:[x.g].concat(ST.filter(function(s){return s!==x.g}))):G.concat(ST));
+  if(ein.gr&&gs.indexOf(ein.gr)<0)gs=[ein.gr].concat(gs);
+  h+="<h3>Größe je Portion</h3><div class=\"chips\">"+gs.map(function(g){return'<button class="chip'+(ein.gr===g?" on":"")+'" data-g="'+esc(g)+'">'+esc(g)+"</button>"}).join("")+'<button class="chip" data-g="?">Andere …</button></div>';
+  var bis=addMonths(ein.datum,haltbar());
+  h+='<h3>Datum</h3><div class="line">Eingefroren '+(ein.datum===isoDay()?"heute":"am")+" <b>"+dmy(ein.datum)+"</b> · verbrauchen bis <b>"+dmy(bis)+'</b> <i>('+haltbar()+(haltbar()===1?" Monat":" Monate")+')</i><br><button class="toggle" id="eDat">'+(ein.zeigDatum?"Datum ausblenden":"Datum ändern (z. B. für alten Bestand)")+"</button>"+(ein.zeigDatum?'<input class="txt" type="date" id="eDatum" value="'+ein.datum+'" max="'+isoDay()+'">':"")+"</div>";
+  h+='<input class="txt" id="eNotiz" placeholder="Notiz (optional), z. B. ohne Käse" value="'+esc(ein.notiz)+'">';
+  var g=gramm(ein.gr),sum=ein.p+" × "+(ein.gr||"?")+(g&&ein.p>1?" = "+fmtG(g*ein.p):"");
+  h+='<button class="btn big" id="eSave"'+(ein.name.trim()&&ein.gr?"":" disabled")+">Einlagern: "+esc(sum)+"</button>";
+ }
+ h+='<button class="btn3" data-close>Abbrechen</button>';
+ $("#einBody").innerHTML=h;wireEin();
+}
+function wireEin(){
+ var b=$("#einBody");
+ b.onclick=function(e){
+  var t=e.target.closest("button");if(!t)return;
+  if(t.dataset.c){ein.code=t.dataset.c;ein.zeigCodes=false;ein.item=-1;ein.name="";ein.frei=false;ein.gr="";var kat=KATALOG[katOf(ein.code)];if(kat&&kat.length===1)waehleItem(0);renderEin();return}
+  if(t.id==="eCode"){ein.zeigCodes=true;renderEin();return}
+  if(t.dataset.i!=null){if(t.dataset.i==="frei"){ein.frei=true;ein.item=-1;ein.name="";ein.gr=ein.gr||"1 Portion";renderEin();var n=$("#eName");if(n)n.focus()}else{waehleItem(+t.dataset.i);renderEin()}return}
+  if(t.dataset.p){ein.p=+t.dataset.p;renderEin();return}
+  if(t.id==="pMinus"){ein.p=Math.max(1,ein.p-1);renderEin();return}
+  if(t.id==="pPlus"){ein.p=Math.min(99,ein.p+1);renderEin();return}
+  if(t.dataset.g){if(t.dataset.g==="?"){var v=prompt("Größe je Portion, z. B. 300 g oder 1 Dose:",ein.gr||"");if(v&&v.trim())ein.gr=v.trim()}else ein.gr=t.dataset.g;renderEin();return}
+  if(t.id==="eDat"){ein.zeigDatum=!ein.zeigDatum;renderEin();return}
+  if(t.id==="eSave")speichernEin();
+ };
+ var n=$("#eName");if(n)n.oninput=function(){ein.name=n.value;var s=$("#eSave");if(s)s.disabled=!(ein.name.trim()&&ein.gr)};
+ var no=$("#eNotiz");if(no)no.oninput=function(){ein.notiz=no.value};
+ var d=$("#eDatum");if(d)d.onchange=function(){if(/^\d{4}-\d{2}-\d{2}$/.test(d.value)&&d.value<=isoDay()){ein.datum=d.value;renderEin()}};
+}
+function speichernEin(){
+ if(itemAt(ein.code)){alert(ein.code+" ist schon belegt.");return}
+ var k=katOf(ein.code),x=ein.item>=0?KATALOG[k][ein.item]:null;
+ var item={id:rid(),code:ein.code,name:ein.name.trim(),kategorie:KATS[k].name,portionen_rest:ein.p,portionen_start:ein.p,portionsgroesse:ein.gr,eingefroren_am:ein.datum,verbrauchen_bis:addMonths(ein.datum,haltbar())};
+ if(x&&x.r)item.rezept=x.r;if(ein.notiz.trim())item.notiz=ein.notiz.trim();
+ doOp({typ:"einlagern",code:item.code,item:item});
+ closeSheet("#einSheet");
+ showUndo("Eingelagert: "+item.code+" · "+item.portionen_rest+" × "+item.portionsgroesse+" "+item.name,{typ:"entfernen",code:item.code,itemId:item.id});
+}
+$("#einBtn").addEventListener("click",function(){openEin(null)});
+
+/* ---------- QR-Scanner (jsQR, lokal) ---------- */
+var stream=null,scanTimer=null,scanMode="code";
+var scanMsg=function(t,bad){var m=$("#scanMsg");m.textContent=t;m.className="msg"+(bad?" bad":"")};
+function stopScan(){clearInterval(scanTimer);scanTimer=null;if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}var v=$("#qrVideo");v.style.display="none";v.srcObject=null}
+function loadJsQR(){return window.jsQR?Promise.resolve():new Promise(function(res,rej){var sc=document.createElement("script");sc.src="jsQR.js";sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
+async function startScan(mode){
+ scanMode=mode;stopScan();
+ $("#scanTitle").textContent=mode==="key"?"Schlüssel scannen":"Code scannen";$("#scanPick").style.display=mode==="key"?"none":"";
+ openSheet("#scanSheet");scanMsg("Kamera wird gestartet …");
+ try{await loadJsQR();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false})}
+ catch(e){scanMsg("Die Kamera ist nicht verfügbar oder nicht erlaubt. Erlaube den Kamerazugriff oder wähle den Code von Hand.",true);return}
+ var v=$("#qrVideo");v.srcObject=stream;v.style.display="block";try{await v.play()}catch(e){}
+ scanMsg(mode==="key"?"Halte die Kamera auf den Schlüssel-QR-Code …":"Halte die Kamera auf den Aufkleber …");
+ var c=$("#qrCanvas"),ctx=c.getContext("2d",{willReadFrequently:true});
+ scanTimer=setInterval(function(){
+  if(v.readyState<2||!v.videoWidth)return;
+  var sc=Math.min(1,720/v.videoWidth);c.width=Math.round(v.videoWidth*sc);c.height=Math.round(v.videoHeight*sc);
+  ctx.drawImage(v,0,0,c.width,c.height);var img=ctx.getImageData(0,0,c.width,c.height);
+  var q=window.jsQR(img.data,c.width,c.height,{inversionAttempts:"dontInvert"});
+  if(q&&q.data){
+   if(scanMode==="key"){stopScan();closeSheet("#scanSheet");setKey(q.data);return}
+   var code=parseCode(q.data);
+   if(code){stopScan();closeSheet("#scanSheet");openCode(code)}else scanMsg("Das ist kein Tiefkühl-Aufkleber.",true);
+  }
+ },180);
+}
+$("#scanBtn").addEventListener("click",function(){startScan("code")});
+$("#scanPick").addEventListener("click",function(){closeSheet("#scanSheet");openPick()});
+function openPick(){
+ var h="<h2>Code auswählen</h2><div class=\"meta\">Belegte Codes sind ausgefüllt, freie umrandet.</div>";
+ KAT_ORDER.forEach(function(k){h+="<h3>"+KATS[k].name+"</h3><div class=\"chips\">"+allCodes(k).map(function(c){var on=!!itemAt(c),f=KATS[k];return'<button class="chip code" data-c="'+c+'" style="'+(on?"background:"+f.farbe+";color:"+f.text+";border-color:"+(f.farbe==="#ffffff"?"#888":f.farbe):"border-color:"+(f.farbe==="#ffffff"?"#aaa":f.farbe))+'">'+c+"</button>"}).join("")+"</div>"});
+ h+='<div style="height:10px"></div><button class="btn3" data-close>Abbrechen</button>';
+ $("#pickBody").innerHTML=h;openSheet("#pickSheet");
+ $("#pickBody").onclick=function(e){var t=e.target.closest("button[data-c]");if(!t)return;closeSheet("#pickSheet");openCode(t.dataset.c)};
+}
+
+/* ---------- Einstellungen: Schlüssel, Token, Sync, Hinweise, Verlauf ---------- */
+var setMsg="",setBad=false;
+function renderSet(){
+ var k=!!getKey(),t=!!getToken(),s=statusText();
+ var h="<h2>Einstellungen</h2>"+(setMsg?'<div class="msg '+(setBad?"bad":"ok")+'">'+esc(setMsg)+"</div>":"");
+ h+='<h3>Schlüssel</h3><div class="meta">'+(k?"Ein Schlüssel ist auf diesem Gerät gespeichert.":"Der Bestand ist verschlüsselt. Scanne den Schlüssel-QR-Code oder tippe den Schlüssel ein.")+"</div>";
+ h+='<button class="btn2" id="sKeyScan">Schlüssel per QR-Code einlesen</button><div class="two" style="margin-bottom:8px"><input class="txt" id="sKey" style="margin:0" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="oder Schlüssel eintippen"><button class="btn2" id="sKeyOk" style="flex:none;width:70px;margin:0;height:48px">OK</button></div>';
+ if(k)h+='<button class="btn3" id="sKeyDel">Schlüssel von diesem Gerät entfernen</button>';
+ h+='<h3>GitHub-Token (zum Speichern)</h3><div class="meta">'+(t?"Ein Token ist gespeichert. Änderungen werden ins Repo geschrieben.":"Ohne Token kann die App den Bestand nur lesen. Änderungen bleiben dann auf diesem Gerät, bis ein Token hinterlegt ist.")+"</div>";
+ h+='<input class="txt" id="sTok" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"><button class="btn2" id="sTokOk">Token speichern und prüfen</button>';
+ if(t)h+='<button class="btn3" id="sTokDel">Token entfernen</button>';
+ h+='<h3>Synchronisierung</h3><div class="line">'+esc(s[0])+"<br><i>Wartende Änderungen: "+queue.length+"</i></div><button class=\"btn3\" id=\"sSync\">Jetzt synchronisieren</button>";
+ if(hinweise.length){h+="<h3>Hinweise</h3>"+hinweise.map(function(x){return'<div class="line">'+esc(x.text)+"<br><i>"+esc(String(x.zeit).replace("T"," ").slice(0,16))+"</i></div>"}).join("")+'<button class="btn3" id="sHinw">Hinweise löschen</button>'}
+ var v=view.verlauf.slice(-15).reverse();
+ if(v.length)h+="<h3>Zuletzt</h3>"+v.map(function(x){return'<div class="line"><b>'+esc(x.code)+"</b> "+esc(x.aktion)+(x.name?" · "+esc(x.name):"")+(x.portionen!=null?" · "+x.portionen+(x.rest!=null?" (Rest "+x.rest+")":""):"")+(x.text&&x.aktion!=="konflikt"?" · "+esc(x.text):"")+"<br><i>"+esc(String(x.zeit).replace("T"," ").slice(0,16))+" · "+esc(x.geraet||"")+"</i></div>"}).join("");
+ h+='<div class="meta" style="margin-top:12px;text-align:center">Version '+VERSION+'</div><button class="btn3" data-close>Schließen</button>';
+ $("#setBody").innerHTML=h;
+ var on=function(id,f){var el=$(id);if(el)el.addEventListener("click",f)};
+ on("#sKeyScan",function(){closeSheet("#setSheet");startScan("key")});
+ on("#sKeyOk",function(){setKey($("#sKey").value)});
+ on("#sKeyDel",function(){if(!confirm("Schlüssel von diesem Gerät entfernen? Der Bestand ist dann hier nicht mehr lesbar, bis du ihn wieder einliest."))return;lsSet(LS.key,null);lsSet(LS.base,null);base={sha:null,salt:null,data:leer()};recompute();render();setMsg="Schlüssel entfernt.";setBad=false;renderSet()});
+ on("#sTokOk",function(){setToken($("#sTok").value)});
+ on("#sTokDel",function(){if(!confirm("Token entfernen? Die App kann danach nur noch lesen."))return;lsSet(LS.token,null);setMsg="Token entfernt.";setBad=false;render();renderSet()});
+ on("#sSync",async function(){setMsg="";await sync();renderSet()});
+ on("#sHinw",function(){hinweise=[];lsSet(LS.hinweise,null);renderSet()});
+}
+function openSet(m,bad){setMsg=m||"";setBad=!!bad;renderSet();openSheet("#setSheet")}
+$("#setBtn").addEventListener("click",function(){openSet()});
+async function setKey(raw){
+ var pw=String(raw||"").replace(/\s+/g,"");
+ if(!pw){openSet("Bitte einen Schlüssel einlesen oder eintippen.",true);return}
+ if(!window.crypto||!crypto.subtle){openSet("Dieser Browser kann nicht entschlüsseln (nur über https möglich).",true);return}
+ openSet("Prüfe den Schlüssel …");
+ var r;try{r=await getRemote()}catch(e){openSet("Der Bestand konnte nicht geladen werden. Bitte Internetverbindung prüfen und erneut versuchen.",true);return}
+ if(r.enc){try{await decryptEnv(r.enc,pw)}catch(e){openSet("Dieser Schlüssel passt nicht zum Bestand. Bitte den richtigen QR-Code scannen.",true);return}}
+ lsSet(LS.key,pw);syncState="";await sync();openSet("Schlüssel gespeichert – der Bestand ist entschlüsselt.");
+}
+async function setToken(raw){
+ var t=String(raw||"").trim();if(!t){openSet("Bitte den Token einfügen.",true);return}
+ openSet("Prüfe den Token …");
+ try{var r=await fetch("https://api.github.com/repos/"+REPO,{headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+t},cache:"no-store"});
+  if(r.status===401){openSet("GitHub kennt diesen Token nicht (abgelaufen oder falsch kopiert).",true);return}
+  if(!r.ok){openSet("Der Token hat keinen Zugriff auf das Repo „tiefkuehl“ (Fehler "+r.status+").",true);return}
+ }catch(e){openSet("Keine Verbindung zu GitHub. Bitte später erneut versuchen.",true);return}
+ lsSet(LS.token,t);syncState="";await sync();
+ if(syncState==="recht")openSet("Token gespeichert, aber er darf nicht schreiben. Bitte bei „Contents“ die Berechtigung „Read and write“ setzen.",true);
+ else openSet("Token gespeichert"+(syncState==="ok"?" – Synchronisierung klappt.":"."));
+}
+
+/* ---------- Aufruf über Aufkleber-Link (#H-03) ---------- */
+function handleHash(){var c=parseCode(location.hash);if(!c)return;history.replaceState(null,"",location.pathname+location.search);if(getKey())openCode(c);else openSet("Bitte zuerst den Schlüssel einlesen. Danach den Aufkleber erneut scannen.",true)}
+window.addEventListener("hashchange",handleHash);
+window.addEventListener("online",function(){scheduleSync(100)});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")scheduleSync(100)});
+setInterval(function(){if(document.visibilityState==="visible"&&getToken()&&!syncing)sync()},60000);
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+window.__tk={get view(){return view},get queue(){return queue},get base(){return base},sync:sync,openCode:openCode,openEin:openEin,encryptEnv:encryptEnv,decryptEnv:decryptEnv,applyOp:applyOp,get syncState(){return syncState}};
+
+/* ---------- Start ---------- */
+recompute();render();
+if(!getKey())openSet();
+handleHash();
+sync();
+</script>
+</body>
+</html>
