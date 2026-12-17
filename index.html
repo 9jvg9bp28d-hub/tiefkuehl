@@ -69,7 +69,10 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 .stepper{display:flex;align-items:center;gap:8px;margin-top:8px}
 .stepper button{width:56px;height:46px;border-radius:12px;border:1.5px solid #d1d1d6;background:#fff;font-size:24px;font-family:inherit}
 .stepper b{font-size:22px;min-width:40px;text-align:center}
-input.txt{width:100%;height:48px;border:1px solid #d1d1d6;border-radius:12px;padding:0 12px;font-size:16px;font-family:inherit;background:#fff;margin-bottom:8px;-webkit-appearance:none}
+input.txt,textarea.txt{width:100%;height:48px;border:1px solid #d1d1d6;border-radius:12px;padding:0 12px;font-size:16px;font-family:inherit;background:#fff;margin-bottom:8px;-webkit-appearance:none}
+textarea.txt{height:64px;padding:12px;resize:none;line-height:1.3;word-break:break-all;display:block}
+textarea.txt.mask{-webkit-text-security:disc}
+.rowbtn{display:flex;gap:8px;margin-bottom:8px}.rowbtn button{flex:1;margin:0;height:44px;font-size:15px}
 .hero{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .hero .badge{min-width:86px;height:58px;font-size:26px;border-radius:14px}
 .hero b{font-size:20px;display:block;line-height:1.2}
@@ -108,7 +111,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="5bb7ee5aae";
+var VERSION="62db946a1b";
 var REPO="9jvg9bp28d-hub/tiefkuehl", BRANCH="daten", FILE="bestand.enc.json";
 var API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
 var LS={key:"tk-key",token:"tk-token",base:"tk-base",queue:"tk-queue",hinweise:"tk-hinweise",ansicht:"tk-ansicht",undo:"tk-undo"};
@@ -448,10 +451,10 @@ function renderSet(){
  var k=!!getKey(),t=!!getToken(),s=statusText();
  var h="<h2>Einstellungen</h2>"+(setMsg?'<div class="msg '+(setBad?"bad":"ok")+'">'+esc(setMsg)+"</div>":"");
  h+='<h3>Schlüssel</h3><div class="meta">'+(k?"Ein Schlüssel ist auf diesem Gerät gespeichert.":"Der Bestand ist verschlüsselt. Scanne den Schlüssel-QR-Code oder tippe den Schlüssel ein.")+"</div>";
- h+='<button class="btn2" id="sKeyScan">Schlüssel per QR-Code einlesen</button><div class="two" style="margin-bottom:8px"><input class="txt" id="sKey" style="margin:0" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="oder Schlüssel eintippen"><button class="btn2" id="sKeyOk" style="flex:none;width:70px;margin:0;height:48px">OK</button></div>';
+ h+='<button class="btn2" id="sKeyScan">Schlüssel per QR-Code einlesen</button><div class="two" style="margin-bottom:8px"><input class="txt" id="sZeile" type="text" style="margin:0" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" placeholder="oder Schlüssel eintippen"><button class="btn2" id="sKeyOk" style="flex:none;width:70px;margin:0;height:48px">OK</button></div>';
  if(k)h+='<button class="btn3" id="sKeyDel">Schlüssel von diesem Gerät entfernen</button>';
  h+='<h3>GitHub-Token (zum Speichern)</h3><div class="meta">'+(t?"Ein Token ist gespeichert. Änderungen werden ins Repo geschrieben.":"Ohne Token kann die App den Bestand nur lesen. Änderungen bleiben dann auf diesem Gerät, bis ein Token hinterlegt ist.")+"</div>";
- h+='<input class="txt" id="sTok" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"><button class="btn2" id="sTokOk">Token speichern und prüfen</button>';
+ h+='<textarea class="txt mask" id="ghZugang" rows="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" placeholder="github_pat_…"></textarea><div class="rowbtn"><button class="btn3" id="ghPaste">Aus Zwischenablage einfügen</button><button class="btn3" id="ghShow">Anzeigen</button></div><button class="btn2" id="sTokOk">Token speichern und prüfen</button>';
  if(t)h+='<button class="btn3" id="sTokDel">Token entfernen</button>';
  h+='<h3>Synchronisierung</h3><div class="line">'+esc(s[0])+"<br><i>Wartende Änderungen: "+queue.length+"</i></div><button class=\"btn3\" id=\"sSync\">Jetzt synchronisieren</button>";
  if(hinweise.length){h+="<h3>Hinweise</h3>"+hinweise.map(function(x){return'<div class="line">'+esc(x.text)+"<br><i>"+esc(String(x.zeit).replace("T"," ").slice(0,16))+"</i></div>"}).join("")+'<button class="btn3" id="sHinw">Hinweise löschen</button>'}
@@ -461,9 +464,11 @@ function renderSet(){
  $("#setBody").innerHTML=h;
  var on=function(id,f){var el=$(id);if(el)el.addEventListener("click",f)};
  on("#sKeyScan",function(){closeSheet("#setSheet");startScan("key")});
- on("#sKeyOk",function(){setKey($("#sKey").value)});
+ on("#sKeyOk",function(){setKey($("#sZeile").value)});
  on("#sKeyDel",function(){if(!confirm("Schlüssel von diesem Gerät entfernen? Der Bestand ist dann hier nicht mehr lesbar, bis du ihn wieder einliest."))return;lsSet(LS.key,null);lsSet(LS.base,null);base={sha:null,salt:null,data:leer()};recompute();render();setMsg="Schlüssel entfernt.";setBad=false;renderSet()});
- on("#sTokOk",function(){setToken($("#sTok").value)});
+ on("#sTokOk",function(){setToken($("#ghZugang").value)});
+ on("#ghPaste",async function(){var f=$("#ghZugang");try{var t=await navigator.clipboard.readText();if(t&&t.trim()){f.value=t.trim();setMsg="Eingefügt – jetzt auf „Token speichern und prüfen“ tippen.";setBad=false}else{setMsg="Die Zwischenablage ist leer.";setBad=true}}catch(e){setMsg="Einfügen nicht möglich. Halte den Finger im Feld gedrückt und wähle „Einsetzen“.";setBad=true}var keep=f.value;renderSet();$("#ghZugang").value=keep});
+ on("#ghShow",function(){var f=$("#ghZugang"),m=f.classList.toggle("mask");$("#ghShow").textContent=m?"Anzeigen":"Verbergen"});
  on("#sTokDel",function(){if(!confirm("Token entfernen? Die App kann danach nur noch lesen."))return;lsSet(LS.token,null);setMsg="Token entfernt.";setBad=false;render();renderSet()});
  on("#sSync",async function(){setMsg="";await sync();renderSet()});
  on("#sHinw",function(){hinweise=[];lsSet(LS.hinweise,null);renderSet()});
