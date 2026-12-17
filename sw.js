@@ -1,7 +1,7 @@
 /* Service Worker der Tiefkühl-App: App-Dateien offline verfügbar machen.
    Seite: zuerst Netz (damit Updates ankommen), sonst Cache. Übrige App-Dateien: Cache, sonst Netz.
    Aufrufe an GitHub (Bestand) laufen nie über den Cache. */
-const CACHE = "tiefkuehl-2e3d03899b";
+const CACHE = "tiefkuehl-5bb7ee5aae";
 const FILES = ["./", "index.html", "manifest.webmanifest", "jsQR.js", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("tiefkuehl-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
