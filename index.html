@@ -93,6 +93,17 @@ textarea.txt.mask{-webkit-text-security:disc}
 .meta.bad{color:#d70015}
 select.sel{flex:1;min-width:0;height:48px;border:1px solid #d1d1d6;border-radius:12px;padding:0 10px;font-size:16px;font-family:inherit;background:#fff;color:#000}
 .mhdsel{gap:12px;margin-bottom:8px}
+.mhd3{display:flex;gap:8px;margin-bottom:8px}
+.mhd3 label{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mhd3 label span{font-size:12px;color:#6c6c70;padding-left:4px}
+.mhd3 select.sel{width:100%;flex:none;min-height:48px;padding:0 6px;font-size:16px}
+.mhd3 label.jt{flex:1.15}
+.mhdscan{display:block;width:100%;min-height:46px;height:46px;background:#e8f1fd;color:#0a66d6;border:0;border-radius:12px;font-size:16px;font-weight:600;font-family:inherit;margin:0 0 8px}
+#mhdScanSheet{z-index:30}
+.mhdvid{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:14px;overflow:hidden;margin-bottom:10px}
+.mhdvid video{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;border-radius:0;margin:0;display:block}
+.mhdrahmen{position:absolute;left:6%;right:6%;top:36%;height:28%;border:3px solid #fff;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+.mhdhinweis{position:absolute;left:0;right:0;top:calc(64% + 8px);text-align:center;color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none}
 .modus{display:flex;gap:12px;margin-bottom:4px}.modus button{flex:1;height:46px}
 .gchips{gap:10px}.gchips .chip{min-height:46px}
 .gstep{gap:12px;margin-top:10px}.gstep button{width:auto;flex:1;min-width:96px;height:48px;font-size:18px;font-weight:700}
@@ -119,6 +130,11 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 <div class="two" id="eanZeile" style="margin-bottom:8px"><input class="txt" id="eanFeld" type="text" inputmode="numeric" autocomplete="off" placeholder="oder Strichcode eintippen" style="margin:0"><button class="btn2" id="eanOk" style="flex:none;width:70px;margin:0;height:48px">OK</button></div>
 <button class="btn3" id="scanPick">Aufkleber-Code von Hand auswählen</button><button class="btn3" data-close>Abbrechen</button></div></div>
 
+<div class="sheet" id="mhdScanSheet"><div class="panel"><h2>MHD scannen</h2><div class="msg" id="mhdScanMsg"></div>
+<div class="mhdvid"><video id="mhdVideo" playsinline muted></video><div class="mhdrahmen"></div><div class="mhdhinweis">MHD in den Rahmen halten</div></div>
+<canvas id="mhdCanvas" style="display:none"></canvas>
+<button class="btn2" id="mhdLesen">MHD lesen</button><button class="btn3" id="mhdScanAbbruch">Abbrechen</button></div></div>
+
 <div class="sheet" id="packSheet"><div class="panel" id="packBody"></div></div>
 <div class="sheet" id="packEinSheet"><div class="panel" id="packEinBody"></div></div>
 <div class="sheet" id="codeSheet"><div class="panel" id="codeBody"></div></div>
@@ -128,7 +144,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="a992cb005e";
+var VERSION="62c91a4c5d";
 var REPO="9jvg9bp28d-hub/tiefkuehl", BRANCH="daten", FILE="bestand.enc.json";
 var API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
 var LS={key:"tk-key",token:"tk-token",base:"tk-base",queue:"tk-queue",hinweise:"tk-hinweise",ansicht:"tk-ansicht",undo:"tk-undo"};
@@ -322,7 +338,7 @@ $("#seg").addEventListener("click",function(e){var x=e.target.closest("button");
 $("#list").addEventListener("click",function(e){var r=e.target.closest(".row");if(!r)return;if(r.dataset.ean)openPack(r.dataset.ean);else openCode(r.dataset.code)});
 document.addEventListener("click",function(e){if(e.target.matches("[data-close]")){var s=e.target.closest(".sheet");closeSheet(s)}});
 function openSheet(id){$("#undoBar").classList.remove("open");$(id).classList.add("open")}
-function closeSheet(s){if(typeof s==="string")s=$(s);if(!s)return;s.classList.remove("open");if(s.id==="scanSheet")stopScan();if(s.id==="codeSheet"&&codeUndo)showUndo(codeUndoText,codeUndo,6000)}
+function closeSheet(s){if(typeof s==="string")s=$(s);if(!s)return;s.classList.remove("open");if(s.id==="scanSheet")stopScan();if(s.id==="mhdScanSheet")stopMhdScan();if(s.id==="codeSheet"&&codeUndo)showUndo(codeUndoText,codeUndo,6000)}
 Array.prototype.forEach.call(document.querySelectorAll(".sheet"),function(s){s.addEventListener("click",function(e){if(e.target===s)closeSheet(s)})});
 
 /* ---------- Rückgängig ---------- */
@@ -564,7 +580,7 @@ async function handleEan(roh){
 var pk=null;
 function openPackEin(ean,o){
  o=o||{};var p=packAt(ean);
- pk={ean:ean,name:o.name||(p?p.name:""),kategorie:o.kategorie||(p?p.kategorie:"Gemüse/Beilagen"),n:o.n||1,mhd:"",notiz:"",quelle:o.quelle||(p?"bekannt":"bekannt"),nameGeaendert:false,vorhanden:p?p.anzahl:0,vorhandenText:p?(istG(p)?fmtGramm(p.anzahl):p.anzahl+(p.anzahl===1?" Packung":" Packungen")):"",modus:p&&istG(p)?"g":"p",fest:!!p,g:500,mhdM:"",mhdJ:""};
+ pk={ean:ean,name:o.name||(p?p.name:""),kategorie:o.kategorie||(p?p.kategorie:"Gemüse/Beilagen"),n:o.n||1,mhd:"",notiz:"",quelle:o.quelle||(p?"bekannt":"bekannt"),nameGeaendert:false,vorhanden:p?p.anzahl:0,vorhandenText:p?(istG(p)?fmtGramm(p.anzahl):p.anzahl+(p.anzahl===1?" Packung":" Packungen")):"",modus:p&&istG(p)?"g":"p",fest:!!p,g:500,mhdT:"",mhdM:"",mhdJ:"",mhdScanMsg:null};
  renderPackEin();openSheet("#packEinSheet");
 }
 function kurzDatum(s){ /* "12.03.27", "12.3.2027", "03/2027", "03.2027", "2027-03-12" */
@@ -591,7 +607,7 @@ function renderPackEin(){
  }else{
   h+='<h3>Anzahl Packungen</h3><div class="chips">'+[1,2,3,4,5,6].map(function(n){return '<button class="chip'+(pk.n===n?" on":"")+'" data-pn="'+n+'">'+n+"</button>"}).join("")+'</div><div class="stepper"><button id="pkMinus">−</button><b>'+pk.n+'</b><button id="pkPlus">+</button></div>';
  }
- h+='<h3>MHD von der Packung (optional)</h3><div class="two mhdsel">'+mhdSelects()+'</div><div class="meta" id="pkMhdInfo"></div>';
+ h+='<h3>MHD von der Packung (optional)</h3><div class="mhd3">'+mhdSelects()+'</div><button type="button" class="mhdscan" id="pkMhdScan">📷 MHD scannen</button><div class="meta" id="pkMhdInfo"></div>';
  h+='<input class="txt" id="pkNotiz" type="text" autocomplete="off" placeholder="Notiz (optional)" value="'+esc(pk.notiz)+'">';
  h+='<button class="btn big" id="pkSave"'+(pk.name.trim()?"":" disabled")+">Einlagern: "+(pk.modus==="g"?fmtGramm(pk.g):pk.n+(pk.n===1?" Packung":" Packungen"))+"</button>";
  h+='<button class="btn3" data-close>Abbrechen</button>';
@@ -599,25 +615,42 @@ function renderPackEin(){
  mhdInfo();
  var n=$("#pkName");n.oninput=function(){pk.name=n.value;pk.nameGeaendert=true;pkSpeicherAktiv()};
  var ms=$("#pkMhdM"),js=$("#pkMhdJ");
- ms.onchange=function(){pk.mhdM=ms.value;if(pk.mhdM&&!pk.mhdJ){var jetzt=new Date();pk.mhdJ=String(+pk.mhdM<jetzt.getMonth()+1?jetzt.getFullYear()+1:jetzt.getFullYear())}if(!pk.mhdM)pk.mhdJ="";renderPackEin()};
- js.onchange=function(){pk.mhdJ=js.value;if(pk.mhdJ&&!pk.mhdM)pk.mhdM="12";if(!pk.mhdJ)pk.mhdM="";renderPackEin()};
+ var ts=$("#pkMhdT");
+ ts.onchange=function(){pk.mhdT=ts.value;pk.mhdScanMsg=null;mhdTagKlemmen();renderPackEin()};
+ ms.onchange=function(){pk.mhdM=ms.value;pk.mhdScanMsg=null;if(pk.mhdM&&!pk.mhdJ){var jetzt=new Date();pk.mhdJ=String(+pk.mhdM<jetzt.getMonth()+1?jetzt.getFullYear()+1:jetzt.getFullYear())}if(!pk.mhdM)pk.mhdJ="";mhdTagKlemmen();renderPackEin()};
+ js.onchange=function(){pk.mhdJ=js.value;pk.mhdScanMsg=null;if(pk.mhdJ&&!pk.mhdM)pk.mhdM="12";if(!pk.mhdJ)pk.mhdM="";mhdTagKlemmen();renderPackEin()};
  var gw=$("#pkGWert");if(gw){gw.onfocus=function(){gw.value=String(pk.g);try{gw.select()}catch(e){}};gw.onchange=function(){var v=parseInt(String(gw.value).replace(/\D/g,""),10);if(v>0){pk.g=Math.min(20000,rund50(v));pk.mengeGeaendert=true}renderPackEin()};gw.onblur=function(){gw.value=pk.g+" g"};}
  $("#pkNotiz").oninput=function(){pk.notiz=this.value};
 }
 var MONATE=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+var MONATLANG=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 function mhdSelects(){
  var jetzt=new Date().getFullYear(),ys=[];for(var y=jetzt;y<=jetzt+6;y++)ys.push(y);
  if(pk.mhdJ&&ys.indexOf(+pk.mhdJ)<0){ys.push(+pk.mhdJ);ys.sort()}
- var h='<select class="sel" id="pkMhdM" aria-label="MHD Monat"><option value=""'+(pk.mhdM?"":" selected")+">— (kein MHD)</option>";
+ var h='<label><span>Tag</span><select class="sel" id="pkMhdT" aria-label="MHD Tag"><option value=""'+(pk.mhdT?"":" selected")+">—</option>";
+ for(var d=1;d<=31;d++)h+='<option value="'+pad(d)+'"'+(pk.mhdT===pad(d)?" selected":"")+">"+pad(d)+"</option>";
+ h+='</select></label><label><span>Monat</span><select class="sel" id="pkMhdM" aria-label="MHD Monat"><option value=""'+(pk.mhdM?"":" selected")+">—</option>";
  for(var m=1;m<=12;m++)h+='<option value="'+pad(m)+'"'+(pk.mhdM===pad(m)?" selected":"")+">"+pad(m)+" · "+MONATE[m-1]+"</option>";
- h+='</select><select class="sel" id="pkMhdJ" aria-label="MHD Jahr"><option value=""'+(pk.mhdJ?"":" selected")+'">—</option>';
+ h+='</select></label><label class="jt"><span>Jahr</span><select class="sel" id="pkMhdJ" aria-label="MHD Jahr"><option value=""'+(pk.mhdJ?"":" selected")+">—</option>";
  ys.forEach(function(y){h+='<option value="'+y+'"'+(pk.mhdJ===String(y)?" selected":"")+">"+y+"</option>"});
- return h+"</select>";
+ return h+"</select></label>";
 }
-function mhdGewaehlt(){ /* letzter Tag des gewählten Monats, wie bisher bei "03/2027" */
- if(!pk.mhdM||!pk.mhdJ)return null;var y=+pk.mhdJ,m=+pk.mhdM;return y+"-"+pad(m)+"-"+pad(new Date(y,m,0).getDate());
+function mhdTageImMonat(y,m){return new Date(y,m,0).getDate()}
+function mhdTagKlemmen(){ /* z. B. 31.02. -> 28./29.02. */
+ if(!pk||!pk.mhdT||!pk.mhdM)return;
+ var y=pk.mhdJ?+pk.mhdJ:2028 /* ohne Jahr: Schaltjahr annehmen, 29.02. bleibt möglich */,mx=mhdTageImMonat(y,+pk.mhdM);
+ if(+pk.mhdT>mx)pk.mhdT=pad(mx);
 }
-function mhdInfo(){var el=$("#pkMhdInfo");if(!el)return;var d=mhdGewaehlt();el.textContent=d?"MHD: "+MONATE[+pk.mhdM-1]+" "+pk.mhdJ+" (bis "+dmy(d)+")":"Ohne MHD gilt die übliche Haltbarkeit der Kategorie ab heute.";el.className="meta"}
+function mhdGewaehlt(){ /* ohne Tag: letzter Tag des gewählten Monats, wie bisher bei "03/2027" */
+ if(!pk||!pk.mhdM||!pk.mhdJ)return null;var y=+pk.mhdJ,m=+pk.mhdM,mx=mhdTageImMonat(y,m),d=pk.mhdT?Math.min(+pk.mhdT,mx):mx;return y+"-"+pad(m)+"-"+pad(d);
+}
+function mhdInfo(){var el=$("#pkMhdInfo");if(!el)return;var d=mhdGewaehlt(),t;
+ if(!d)t="Ohne MHD gilt die übliche Haltbarkeit der Kategorie ab heute.";
+ else if(pk.mhdT)t="MHD: "+dmy(d);
+ else t="MHD: "+MONATLANG[+pk.mhdM-1]+" "+pk.mhdJ+" (bis "+dmy(d)+")";
+ if(pk.mhdScanMsg){el.textContent=pk.mhdScanMsg.t;el.className="meta"+(pk.mhdScanMsg.bad?" bad":"")}
+ else{el.textContent=t;el.className="meta"}
+}
 function pkSpeicherAktiv(){var s=$("#pkSave");if(s)s.disabled=!pk.name.trim()}
 $("#packEinBody").addEventListener("click",function(e){
  var t=e.target.closest("button");if(!t||!pk)return;
@@ -630,6 +663,7 @@ $("#packEinBody").addEventListener("click",function(e){
  if(t.id==="pkMinus"){pk.n=Math.max(1,pk.n-1);renderPackEin();return}
  if(t.id==="pkPlus"){pk.n=Math.min(99,pk.n+1);renderPackEin();return}
  if(t.id==="pkSave")speichernPackEin();
+ if(t.id==="pkMhdScan")startMhdScan();
 });
 function speichernPackEin(){
  if(!pk||!pk.name.trim())return;
@@ -693,6 +727,126 @@ function packEntnehmen(n){
  if(rest>0)showUndo("Entnommen: "+(istG(snap)?fmtGramm(eff)+" ":eff+" × ")+snap.name+" · noch "+(istG(snap)?fmtGramm(rest):rest),inv);else showUndo(snap.name+": aufgebraucht",inv);
  renderPack();
 }
+
+/* ---------- MHD-Texterkennung (Tesseract.js, komplett lokal im Browser, 0 Token) ---------- */
+var MHD_JAHR_MIN=2025,MHD_JAHR_MAX=2036;
+var MHD_MONNAME={JAN:1,JANUAR:1,JANUARY:1,FEB:2,FEBRUAR:2,FEBRUARY:2,MRZ:3,MAR:3,MAERZ:3,"MÄRZ":3,MARCH:3,APR:4,APRIL:4,MAI:5,MAY:5,JUN:6,JUNI:6,JUNE:6,JUL:7,JULI:7,JULY:7,AUG:8,AUGUST:8,SEP:9,SEPT:9,SEPTEMBER:9,OKT:10,OCT:10,OKTOBER:10,OCTOBER:10,NOV:11,NOVEMBER:11,DEZ:12,DEC:12,DEZEMBER:12,DECEMBER:12};
+function mhdJahrVoll(j){j=String(j);if(j.length===2)j="20"+j;var y=+j;return (j.length===4&&y>=MHD_JAHR_MIN&&y<=MHD_JAHR_MAX)?y:null}
+/* Liest ein MHD aus OCR-Text. Ergebnis {tag:"12"|"", monat:"03", jahr:"2027", text:"12.03.2027"} oder null. */
+function mhdAusText(roh){
+ var s=String(roh||"").toUpperCase().replace(/(\d)[Oo](?=\d|\b)/g,"$11").replace(/\b[Oo](?=\d)/g,"0");
+ s=s.replace(/(\d)\s*[:]\s*(\d\d)(?!\d)/g,"$1§$2"); /* Uhrzeiten unschädlich machen */
+ var kand=[],m;
+ function add(pos,len,t,mo,j){var y=mhdJahrVoll(j);if(!y)return;mo=+mo;if(mo<1||mo>12)return;var tag="";if(t!=null&&t!==""){t=+t;if(t<1||t>31)return;tag=pad(t)}
+  kand.push({pos:pos,ende:pos+len,tag:tag,monat:pad(mo),jahr:String(y)})}
+ var SEP="\\s*[.\\/\\-]\\s*",NICHT_WEITER="(?!\\d)(?!\\s*[.\\/\\-]\\s*\\d)";
+ /* JJJJ-MM-TT */
+ var re=/(?<!\d)(20\d{2})\s*[-.\/]\s*(\d{1,2})\s*[-.\/]\s*(\d{1,2})(?!\d)/g;
+ while((m=re.exec(s)))add(m.index,m[0].length,m[3],m[2],m[1]);
+ /* TT.MM.JJJJ, TT/MM/JJ, TT-MM-JJJJ, TT MM JJJJ */
+ re=new RegExp("(?<![\\d§])(\\d{1,2})(?:"+SEP+"|\\s+)(\\d{1,2})(?:"+SEP+"|\\s+)(20\\d{2}|\\d{2})"+NICHT_WEITER,"g");
+ while((m=re.exec(s)))add(m.index,m[0].length,m[1],m[2],m[3]);
+ /* JJJJ-MM (ohne Tag) */
+ re=/(?<!\d)(20\d{2})\s*[-.\/]\s*(\d{1,2})(?!\d)(?!\s*[-.\/]\s*\d)/g;
+ while((m=re.exec(s)))add(m.index,m[0].length,"",m[2],m[1]);
+ /* MM.JJJJ / MM/JJJJ / MM.JJ / MM/JJ / MM-JJ */
+ re=new RegExp("(?<![\\d§])(?<!\\d\\s*[.\\/\\-]\\s*)(\\d{1,2})"+SEP+"(20\\d{2}|\\d{2})"+NICHT_WEITER,"g"); /* nicht das Ende eines TT.MM.JJ mit ungültigem Tag */
+ while((m=re.exec(s)))add(m.index,m[0].length,"",m[1],m[2]);
+ /* MM JJJJ mit Leerzeichen */
+ re=/(?<![\d§.\/\-])(\d{1,2})\s+(20\d{2})(?!\d)(?!\s*[.\/\-]\s*\d)/g;
+ while((m=re.exec(s)))add(m.index,m[0].length,"",m[1],m[2]);
+ /* Monatsnamen: 12 MAR 2027, MAR 2027, 12.MRZ.27, MRZ/27, MRZ 27 */
+ var NAMEN=Object.keys(MHD_MONNAME).sort(function(a,b){return b.length-a.length}).join("|");
+ re=new RegExp("(?:(?<![\\d§])(\\d{1,2})\\s*[.\\/\\-]?\\s*)?(?<![A-ZÄÖÜ])("+NAMEN+")\\.?(?![A-ZÄÖÜ])\\s*[.\\/\\-,]?\\s*(20\\d{2}|\\d{2})(?!\\d)","g");
+ while((m=re.exec(s)))add(m.index,m[0].length,m[1]||"",MHD_MONNAME[m[2]],m[3]);
+ kand=kand.filter(function(k,i){return !kand.some(function(o,j){return j!==i&&o.pos<=k.pos&&o.ende>=k.ende&&(o.ende-o.pos)>(k.ende-k.pos)})});
+ if(!kand.length)return null;
+ kand.sort(function(a,b){if(a.pos!==b.pos)return a.pos-b.pos;return (b.ende-b.pos)-(a.ende-a.pos)});
+ var k=kand[0];
+ return {tag:k.tag,monat:k.monat,jahr:k.jahr,text:(k.tag?k.tag+".":"")+k.monat+"."+k.jahr};
+}
+var mhdStream=null,mhdWorker=null,mhdWorkerP=null,mhdScanLauf=0,mhdBeschaeftigt=false;
+function mhdScanMsg(t,bad){var m=$("#mhdScanMsg");if(m){m.textContent=t;m.className="msg"+(bad?" bad":"")}}
+function stopMhdScan(){mhdScanLauf++;if(mhdStream){mhdStream.getTracks().forEach(function(t){t.stop()});mhdStream=null}var v=$("#mhdVideo");if(v)v.srcObject=null;mhdBeschaeftigt=false}
+function mhdSkriptLaden(src){return new Promise(function(res,rej){var sc=document.createElement("script");sc.src=src;sc.onload=res;sc.onerror=function(){rej(new Error("laden"))};document.head.appendChild(sc)})}
+function mhdSimd(){try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,3,1,0,0,10,10,1,8,0,65,0,253,15,253,98,11]))}catch(e){return false}}
+function mhdOcrBereit(){
+ if(mhdWorker)return Promise.resolve(mhdWorker);
+ if(mhdWorkerP)return mhdWorkerP;
+ mhdWorkerP=(async function(){
+  if(!window.Tesseract)await mhdSkriptLaden("ocr/tesseract.min.js");
+  var core="ocr/"+(mhdSimd()?"tesseract-core-simd-lstm.wasm.js":"tesseract-core-lstm.wasm.js");
+  var w=await Tesseract.createWorker("eng",1,{workerPath:"ocr/worker.min.js",corePath:core,langPath:"ocr",workerBlobURL:false,gzip:true});
+  await w.setParameters({tessedit_pageseg_mode:"6"});
+  mhdWorker=w;return w;
+ })();
+ mhdWorkerP.catch(function(){mhdWorkerP=null});
+ return mhdWorkerP;
+}
+async function startMhdScan(){
+ if(!pk)return;
+ var n=$("#pkName");if(n)pk.name=n.value;var no=$("#pkNotiz");if(no)pk.notiz=no.value;
+ stopScan();stopMhdScan();var lauf=mhdScanLauf;
+ $("#packEinSheet").classList.remove("open");
+ openSheet("#mhdScanSheet");mhdScanMsg("Kamera wird gestartet …");
+ $("#mhdLesen").disabled=false;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){mhdScanMsg("Dieses Gerät bzw. dieser Browser stellt keine Kamera bereit. Bitte das MHD mit den Drehreglern einstellen.",true);return}
+ try{var st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  if(lauf!==mhdScanLauf){st.getTracks().forEach(function(t){t.stop()});return}
+  mhdStream=st;
+ }catch(e){mhdScanMsg("Die Kamera ist nicht verfügbar oder nicht erlaubt. Du kannst das MHD jederzeit mit den Drehreglern einstellen.",true);return}
+ var v=$("#mhdVideo");v.srcObject=mhdStream;try{await v.play()}catch(e){}
+ mhdScanMsg("MHD in den hellen Rahmen halten und „MHD lesen“ tippen.");
+ mhdOcrBereit().catch(function(){});
+}
+function mhdScanSchliessen(){stopMhdScan();$("#mhdScanSheet").classList.remove("open");if(pk){renderPackEin();openSheet("#packEinSheet")}}
+/* Snapshot des Zielrahmens: Graustufen, Kontrast spreizen, auf sinnvolle Größe skalieren */
+function mhdRahmenBild(){
+ var v=$("#mhdVideo"),box=v.parentNode.getBoundingClientRect(),vw=v.videoWidth,vh=v.videoHeight;
+ if(!vw||!vh)return null;
+ var sc=Math.max(box.width/vw,box.height/vh),ox=(vw*sc-box.width)/2,oy=(vh*sc-box.height)/2;
+ var fx=box.width*0.06,fy=box.height*0.36,fw=box.width*0.88,fh=box.height*0.28;
+ var sx=(fx+ox)/sc,sy=(fy+oy)/sc,sw=fw/sc,sh=fh/sc;
+ var ziel=Math.min(3,Math.max(1,1400/sw)),cw=Math.round(sw*ziel),ch=Math.round(sh*ziel),rand=Math.round(ch*0.25);
+ var c=$("#mhdCanvas");c.width=cw+2*rand;c.height=ch+2*rand;
+ var x=c.getContext("2d",{willReadFrequently:true});x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+ x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(v,sx,sy,sw,sh,rand,rand,cw,ch);
+ mhdKontrast(x,c.width,c.height);return c;
+}
+function mhdKontrast(x,w,h){
+ var img=x.getImageData(0,0,w,h),d=img.data,hist=new Array(256).fill(0),i,g;
+ for(i=0;i<d.length;i+=4){g=(d[i]*306+d[i+1]*601+d[i+2]*117+512)>>10;d[i]=g;hist[g]++}
+ var n=d.length/4,lo=0,hi=255,acc=0;for(i=0;i<256;i++){acc+=hist[i];if(acc>=n*0.02){lo=i;break}}
+ acc=0;for(i=255;i>=0;i--){acc+=hist[i];if(acc>=n*0.02){hi=i;break}}
+ var sp=Math.max(1,hi-lo);
+ for(i=0;i<d.length;i+=4){g=Math.max(0,Math.min(255,Math.round((d[i]-lo)*255/sp)));d[i]=d[i+1]=d[i+2]=g}
+ x.putImageData(img,0,0);
+}
+/* Bild -> OCR-Text (echte lokale Erkennung) */
+async function mhdOcrLesen(bild){var w=await mhdOcrBereit();var r=await w.recognize(bild);return (r&&r.data&&r.data.text)||""}
+function mhdUebernehmen(e){
+ pk.mhdM=e.monat;pk.mhdJ=e.jahr;pk.mhdT=e.tag||"";mhdTagKlemmen();
+ var d=mhdGewaehlt();
+ pk.mhdScanMsg={t:"Erkannt: "+(pk.mhdT?dmy(d):e.monat+"/"+e.jahr)+" – bei Bedarf nachdrehen",bad:false};
+}
+async function mhdLesenKlick(){
+ if(mhdBeschaeftigt||!mhdStream)return;
+ var bild=mhdRahmenBild();if(!bild){mhdScanMsg("Das Kamerabild ist noch nicht bereit – bitte kurz warten.",true);return}
+ mhdBeschaeftigt=true;var lauf=mhdScanLauf;$("#mhdLesen").disabled=true;
+ mhdScanMsg(mhdWorker?"MHD wird gelesen …":"Texterkennung lädt … (nur beim ersten Mal, ca. 7 MB)");
+ var txt;
+ try{txt=await mhdOcrLesen(bild)}
+ catch(e){if(lauf===mhdScanLauf){mhdBeschaeftigt=false;$("#mhdLesen").disabled=false;mhdScanMsg(navigator.onLine===false?"Die Texterkennung ist noch nicht geladen und das Gerät ist offline. Bitte das MHD mit den Drehreglern einstellen.":"Die Texterkennung konnte nicht geladen werden. Bitte das MHD mit den Drehreglern einstellen.",true)}return}
+ if(lauf!==mhdScanLauf)return;
+ mhdBeschaeftigt=false;$("#mhdLesen").disabled=false;
+ var e=mhdAusText(txt);
+ if(e){mhdUebernehmen(e);mhdScanSchliessen();return}
+ var kurz=String(txt).replace(/\s+/g," ").trim().slice(0,60);
+ mhdScanMsg("Kein MHD erkannt"+(kurz?" (gelesen: „"+kurz+"“)":"")+". Bitte das MHD noch einmal in den Rahmen halten oder abbrechen und die Drehregler nutzen.",true);
+}
+$("#mhdLesen").addEventListener("click",mhdLesenKlick);
+$("#mhdScanAbbruch").addEventListener("click",mhdScanSchliessen);
+window.addEventListener("pagehide",function(){stopMhdScan()});
 
 /* ---------- QR-Scanner (jsQR, lokal) ---------- */
 var stream=null,scanTimer=null,scanMode="code";
@@ -816,7 +970,7 @@ window.addEventListener("online",function(){scheduleSync(100)});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")scheduleSync(100)});
 setInterval(function(){if(document.visibilityState==="visible"&&getToken()&&!syncing)sync()},60000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
-window.__tk={get view(){return view},handleEan:handleEan,openPack:openPack,normEan:normEan,eanGueltig:eanGueltig,kurzDatum:kurzDatum,packFaelligDatum:packFaelligDatum,get queue(){return queue},get base(){return base},sync:sync,openCode:openCode,openEin:openEin,encryptEnv:encryptEnv,decryptEnv:decryptEnv,applyOp:applyOp,get syncState(){return syncState}};
+window.__tk={mhdAusText:mhdAusText,mhdOcrLesen:mhdOcrLesen,mhdRahmenBild:mhdRahmenBild,get view(){return view},handleEan:handleEan,openPack:openPack,normEan:normEan,eanGueltig:eanGueltig,kurzDatum:kurzDatum,packFaelligDatum:packFaelligDatum,get queue(){return queue},get base(){return base},sync:sync,openCode:openCode,openEin:openEin,encryptEnv:encryptEnv,decryptEnv:decryptEnv,applyOp:applyOp,get syncState(){return syncState}};
 
 /* ---------- Start ---------- */
 recompute();render();

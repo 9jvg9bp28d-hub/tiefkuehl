@@ -1,7 +1,8 @@
 /* Service Worker der Tiefkühl-App: App-Dateien offline verfügbar machen.
    Seite: zuerst Netz (damit Updates ankommen), sonst Cache. Übrige App-Dateien: Cache, sonst Netz.
    Aufrufe an GitHub (Bestand) laufen nie über den Cache. */
-const CACHE = "tiefkuehl-a992cb005e";
+const CACHE = "tiefkuehl-62c91a4c5d";
+const OCR_CACHE = "tk-ocr-v1";
 const FILES = ["./", "index.html", "manifest.webmanifest", "jsQR.js", "zxing.min.js", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("tiefkuehl-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -17,6 +18,11 @@ self.addEventListener("fetch", e => {
         return r;
       } catch (err) { return (await caches.match("index.html", { ignoreSearch: true })) || (await caches.match("./")) || Response.error(); }
     })());
+    return;
+  }
+  /* Texterkennung (ocr/): erst bei Bedarf laden, dann dauerhaft im eigenen Cache halten (bleibt über App-Updates erhalten). */
+  if (url.pathname.indexOf("/ocr/") >= 0) {
+    e.respondWith(caches.open(OCR_CACHE).then(c => c.match(req, { ignoreSearch: true }).then(r => r || fetch(req).then(n => { if (n.ok) c.put(req, n.clone()); return n; }))));
     return;
   }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(r => r || fetch(req)));
