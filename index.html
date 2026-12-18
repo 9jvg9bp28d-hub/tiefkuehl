@@ -91,6 +91,15 @@ textarea.txt.mask{-webkit-text-security:disc}
 .chip i.pk{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;border:1px solid rgba(0,0,0,.25);vertical-align:-1px}
 .sum.vier div{padding:10px 4px}.sum.vier b{font-size:20px}
 .meta.bad{color:#d70015}
+select.sel{flex:1;min-width:0;height:48px;border:1px solid #d1d1d6;border-radius:12px;padding:0 10px;font-size:16px;font-family:inherit;background:#fff;color:#000}
+.mhdsel{gap:12px;margin-bottom:8px}
+.modus{display:flex;gap:12px;margin-bottom:4px}.modus button{flex:1;height:46px}
+.gchips{gap:10px}.gchips .chip{min-height:46px}
+.gstep{gap:12px;margin-top:10px}.gstep button{width:auto;flex:1;min-width:96px;height:48px;font-size:18px;font-weight:700}
+.gstep input{flex:1.2;min-width:0;height:48px;border:1px solid #d1d1d6;border-radius:12px;text-align:center;font-size:20px;font-weight:700;font-family:inherit;background:#fff}
+.gent{display:flex;gap:10px;margin-bottom:10px}.gent button{flex:1;margin:0;height:52px;font-size:17px}
+.gstep.ent{margin:0 0 10px}.gstep.ent input{font-size:18px}
+.modus button:disabled{opacity:.4}
 video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:#000;margin-bottom:10px;display:none}
 </style>
 </head>
@@ -119,7 +128,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="14da7f12b7";
+var VERSION="a992cb005e";
 var REPO="9jvg9bp28d-hub/tiefkuehl", BRANCH="daten", FILE="bestand.enc.json";
 var API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
 var LS={key:"tk-key",token:"tk-token",base:"tk-base",queue:"tk-queue",hinweise:"tk-hinweise",ansicht:"tk-ansicht",undo:"tk-undo"};
@@ -284,12 +293,12 @@ function rowHtml(it){
 }
 function prowHtml(p){
  var f=packFaellig(p),fd=packFaelligDatum(p);
- return '<div class="row" data-ean="'+esc(p.ean)+'">'+packBadge(p)+'<div class="info"><b>'+esc(p.name)+"</b><span>"+p.anzahl+(p.anzahl===1?" Packung":" Packungen")+" · Originalverpackung</span><small>eingelagert "+alter(p.eingelagert_am)+(p.mhd?" · MHD "+dmy(p.mhd):" · Frist "+dmy(fd))+"</small></div>"+(f==="ueber"?'<span class="tag ueber">überfällig</span>':f==="bald"?'<span class="tag bald">bald</span>':"")+"</div>";
+ return '<div class="row" data-ean="'+esc(p.ean)+'">'+packBadge(p)+'<div class="info"><b>'+esc(p.name)+"</b><span>"+(istG(p)?fmtGramm(p.anzahl)+" · Großpackung":p.anzahl+(p.anzahl===1?" Packung":" Packungen")+" · Originalverpackung")+"</span><small>eingelagert "+alter(p.eingelagert_am)+(p.mhd?" · MHD "+dmy(p.mhd):" · Frist "+dmy(fd))+"</small></div>"+(f==="ueber"?'<span class="tag ueber">überfällig</span>':f==="bald"?'<span class="tag bald">bald</span>':"")+"</div>";
 }
 function render(){
  renderSub();
  var b=view.bestand,pk2=packListe(view),por=0,due=0,pz=0;b.forEach(function(it){por+=it.portionen_rest;if(faellig(it))due++});
- pk2.forEach(function(p){pz+=p.anzahl;if(packFaellig(p))due++});
+ pk2.forEach(function(p){pz+=istG(p)?1:p.anzahl;if(packFaellig(p))due++});
  $("#sum").className="sum"+(pk2.length?" vier":"");
  $("#sum").innerHTML='<div><b>'+b.length+"</b><span>Codes belegt</span></div>"+(pk2.length?'<div><b>'+pz+'</b><span>Packungen</span></div>':"")+'<div><b>'+por+'</b><span>Portionen</span></div><div class="due"><b>'+due+"</b><span>bald fällig</span></div>";
  Array.prototype.forEach.call(document.querySelectorAll("#seg button"),function(x){x.classList.toggle("on",x.dataset.a===ansicht)});
@@ -299,8 +308,8 @@ function render(){
   KAT_ORDER.forEach(function(k){
    var its=b.filter(function(x){return katOf(x.code)===k}).sort(function(x,y){return x.eingefroren_am<y.eingefroren_am?-1:x.eingefroren_am>y.eingefroren_am?1:(x.code<y.code?-1:1)});
    var pps=pk2.filter(function(x){return katKeyVonName(x.kategorie)===k}).sort(function(x,y){return x.name<y.name?-1:1});
-   if(!its.length&&!pps.length)return;var p=0;its.forEach(function(x){p+=x.portionen_rest});var pz2=0;pps.forEach(function(x){pz2+=x.anzahl});
-   h+='<div class="card"><div class="kh"><i style="background:'+KATS[k].farbe+'"></i>'+KATS[k].name+" <span>"+(its.length?its.length+" Codes · "+p+" Portionen":"")+(its.length&&pps.length?" · ":"")+(pps.length?pz2+(pz2===1?" Packung":" Packungen"):"")+"</span></div>"+its.map(rowHtml).join("")+pps.map(prowHtml).join("")+"</div>";
+   if(!its.length&&!pps.length)return;var p=0;its.forEach(function(x){p+=x.portionen_rest});var pz2=0;var gsum=0;pps.forEach(function(x){if(istG(x))gsum+=x.anzahl;else pz2+=x.anzahl});var pkz=pps.filter(function(x){return !istG(x)}).length,gz=pps.length-pkz;
+   h+='<div class="card"><div class="kh"><i style="background:'+KATS[k].farbe+'"></i>'+KATS[k].name+" <span>"+(its.length?its.length+" Codes · "+p+" Portionen":"")+(its.length&&pps.length?" · ":"")+(pkz?pz2+(pz2===1?" Packung":" Packungen"):"")+(pkz&&gz?" · ":"")+(gz?fmtGramm(gsum):"")+"</span></div>"+its.map(rowHtml).join("")+pps.map(prowHtml).join("")+"</div>";
   });
  }else{
   var s=b.map(function(x){return{d:x.verbrauchen_bis,k:x.code,h:rowHtml(x)}}).concat(pk2.map(function(x){return{d:packFaelligDatum(x),k:x.ean,h:prowHtml(x)}}));
@@ -459,7 +468,11 @@ function packFaelligDatum(p){
  var k=katKeyVonName(p.kategorie);return addMonths(p.eingelagert_am,KATS[k].monate);
 }
 function packFaellig(p){var t=daysBetween(isoDay(),packFaelligDatum(p));return t<0?"ueber":(t<=14?"bald":"")}
-function packBadge(p){var k=KATS[katKeyVonName(p.kategorie)];return '<span class="badge pack" style="border-color:'+(k.farbe==="#ffffff"?"#999":k.farbe)+'"><small>Packung</small>'+(p.anzahl!=null?"×"+p.anzahl:"")+"</span>"}
+function packBadge(p){var k=KATS[katKeyVonName(p.kategorie)];if(istG(p))return '<span class="badge pack" style="border-color:'+(k.farbe==="#ffffff"?"#999":k.farbe)+';font-size:14px"><small>Gramm</small>'+(p.anzahl!=null?Math.round(p.anzahl)+"g":"")+"</span>";
+ return '<span class="badge pack" style="border-color:'+(k.farbe==="#ffffff"?"#999":k.farbe)+'"><small>Packung</small>'+(p.anzahl!=null?"×"+p.anzahl:"")+"</span>"}
+function istG(p){return !!p&&p.einheit==="g"}
+function fmtGramm(g){return Math.round(g)+" g"}
+function rund50(g){return Math.max(50,Math.round(g/50)*50)}
 function merkeEan(d,ean,name,kat){d.ean_namen=d.ean_namen||{};d.ean_namen[ean]={name:name,kategorie:kat}}
 
 var PACK_TYPEN=["pack_einlagern","pack_entnehmen","pack_zurueck","pack_zuruecknehmen"];
@@ -470,7 +483,7 @@ function applyPackOp(d,op,konf){
  var i=-1;for(var j=0;j<d.packungen.length;j++)if(d.packungen[j].ean===op.ean){i=j;break}
  var p=i>=0?d.packungen[i]:null;
  var addCharge=function(c,info){
-  if(!p){p={ean:op.ean,name:info.name,kategorie:info.kategorie,anzahl:0,eingelagert_am:c.eingelagert_am,chargen:[]};if(info.notiz)p.notiz=info.notiz;d.packungen.push(p)}
+  if(!p){p={ean:op.ean,name:info.name,kategorie:info.kategorie,anzahl:0,eingelagert_am:c.eingelagert_am,chargen:[]};if(info.notiz)p.notiz=info.notiz;if(info.einheit==="g")p.einheit="g";d.packungen.push(p)}
   else{if(info.name)p.name=info.name;if(info.kategorie)p.kategorie=info.kategorie}
   var da=null;for(var q=0;q<p.chargen.length;q++)if(p.chargen[q].id===c.id)da=p.chargen[q];
   if(da)da.anzahl+=c.anzahl;else p.chargen.push(clone(c));
@@ -478,7 +491,7 @@ function applyPackOp(d,op,konf){
   d.packungen.sort(function(a,b){return a.ean<b.ean?-1:1});
  };
  if(op.typ==="pack_einlagern"){
-  addCharge({id:op.chargeId,mhd:op.mhd||null,anzahl:op.n,eingelagert_am:op.eingelagert_am},{name:op.name,kategorie:op.kategorie,notiz:op.notiz});
+  addCharge({id:op.chargeId,mhd:op.mhd||null,anzahl:op.n,eingelagert_am:op.eingelagert_am},{name:op.name,kategorie:op.kategorie,notiz:op.notiz,einheit:op.einheit});
   merkeEan(d,op.ean,op.name,op.kategorie);
   log("eingelagert",{name:op.name,anzahl:op.n,rest:p.anzahl});
  }else if(op.typ==="pack_entnehmen"){
@@ -488,11 +501,11 @@ function applyPackOp(d,op,konf){
   for(var c2=0;c2<p.chargen.length&&rest>0;c2++){var x=Math.min(rest,p.chargen[c2].anzahl);p.chargen[c2].anzahl-=x;rest-=x}
   packAktualisieren(p);
   log(p.anzahl>0?"entnommen":"aufgebraucht",{name:p.name,anzahl:genommen,rest:p.anzahl});
-  if(genommen<op.n)kf("Packung "+p.name+": nur "+genommen+" statt "+op.n+" entnommen – ein anderes Gerät hatte schon welche entnommen.");
+  if(genommen<op.n)kf("Packung "+p.name+": nur "+(istG(p)?fmtGramm(genommen):genommen)+" statt "+(istG(p)?fmtGramm(op.n):op.n)+" entnommen – ein anderes Gerät hatte schon welche entnommen.");
   if(p.anzahl<=0)d.packungen.splice(d.packungen.indexOf(p),1);
  }else if(op.typ==="pack_zurueck"){ /* Rückgängig einer Entnahme: genau die entnommenen Chargen zurück */
   var nm=(eanBekanntD(d,op.ean)||{}).name||op.name||op.ean;
-  (op.chargen||[]).forEach(function(c){addCharge(c,{name:op.name,kategorie:op.kategorie})});
+  (op.chargen||[]).forEach(function(c){addCharge(c,{name:op.name,kategorie:op.kategorie,einheit:op.einheit})});
   log("rückgängig",{name:nm,anzahl:(op.chargen||[]).reduce(function(s,c){return s+c.anzahl},0),rest:p?p.anzahl:0});
  }else if(op.typ==="pack_zuruecknehmen"){ /* Rückgängig einer Einlagerung */
   if(!p){kf("Packung "+(op.name||op.ean)+": Rückgängig nicht möglich – sie ist nicht mehr im Bestand.");return}
@@ -507,18 +520,25 @@ function eanBekanntD(d,ean){return (d.ean_namen||{})[ean]||null}
 
 /* ---------- Open Food Facts: nur die EAN wird gesendet, kurzes Timeout ---------- */
 var OFF_URL="https://world.openfoodfacts.org/api/v2/product/";
+function offGramm(pr){ /* Füllmenge in Gramm aus Open Food Facts, falls erkennbar */
+ var q=parseFloat(pr.product_quantity),u=String(pr.product_quantity_unit||"").toLowerCase();
+ if(q>0&&(u==="g"||u==="kg"||!u))return u==="kg"?q*1000:q;
+ var m=String(pr.quantity||"").match(/(\d+(?:[.,]\d+)?)\s*(kg|g)\b/i);
+ if(m){var v=parseFloat(m[1].replace(",","."));return m[2].toLowerCase()==="kg"?v*1000:v}
+ return null;
+}
 async function offName(ean){
  if(navigator.onLine===false)return{status:"offline"};
  var ctl=typeof AbortController!=="undefined"?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},3500);
  try{
-  var r=await fetch(OFF_URL+encodeURIComponent(ean)+".json?fields=product_name,product_name_de,brands",{signal:ctl?ctl.signal:undefined,cache:"no-store"});
+  var r=await fetch(OFF_URL+encodeURIComponent(ean)+".json?fields=product_name,product_name_de,brands,quantity,product_quantity,product_quantity_unit",{signal:ctl?ctl.signal:undefined,cache:"no-store"});
   if(r.status===404)return{status:"kein_treffer"};
   if(!r.ok)return{status:"fehler"};
   var j=await r.json();if(!j||j.status===0||!j.product)return{status:"kein_treffer"};
   var pr=j.product,name=String(pr.product_name_de||pr.product_name||"").trim(),marke=String(pr.brands||"").split(",")[0].trim();
   if(!name&&!marke)return{status:"kein_treffer"};
   if(name&&marke&&name.toLowerCase().indexOf(marke.toLowerCase())<0)name=marke+" "+name;
-  return{status:"ok",name:name||marke};
+  return{status:"ok",name:name||marke,gramm:offGramm(pr)};
  }catch(e){return{status:"offline"}}
  finally{clearTimeout(tm)}
 }
@@ -535,7 +555,7 @@ async function handleEan(roh){
  openPackEin(ean,{name:"",kategorie:"Gemüse/Beilagen",quelle:"suche"});
  var res=await offName(ean);
  if(!pk||pk.ean!==ean||!$("#packEinSheet").classList.contains("open"))return;
- if(res.status==="ok"){pk.quelle="off";if(!pk.nameGeaendert){pk.name=res.name;var f=$("#pkName");if(f&&document.activeElement!==f)f.value=res.name;else if(!f)renderPackEin()}}
+ if(res.status==="ok"){pk.quelle="off";if(res.gramm&&!pk.modusGeaendert&&!pk.mengeGeaendert&&!pk.vorhanden){pk.modus="g";pk.g=rund50(res.gramm);pk.offG=res.gramm}if(!pk.nameGeaendert){pk.name=res.name;var f=$("#pkName");if(f&&document.activeElement!==f)f.value=res.name;else if(!f)renderPackEin()}}
  else pk.quelle=res.status;
  renderPackEin();
 }
@@ -544,7 +564,7 @@ async function handleEan(roh){
 var pk=null;
 function openPackEin(ean,o){
  o=o||{};var p=packAt(ean);
- pk={ean:ean,name:o.name||(p?p.name:""),kategorie:o.kategorie||(p?p.kategorie:"Gemüse/Beilagen"),n:o.n||1,mhd:"",notiz:"",quelle:o.quelle||(p?"bekannt":"bekannt"),nameGeaendert:false,vorhanden:p?p.anzahl:0};
+ pk={ean:ean,name:o.name||(p?p.name:""),kategorie:o.kategorie||(p?p.kategorie:"Gemüse/Beilagen"),n:o.n||1,mhd:"",notiz:"",quelle:o.quelle||(p?"bekannt":"bekannt"),nameGeaendert:false,vorhanden:p?p.anzahl:0,vorhandenText:p?(istG(p)?fmtGramm(p.anzahl):p.anzahl+(p.anzahl===1?" Packung":" Packungen")):"",modus:p&&istG(p)?"g":"p",fest:!!p,g:500,mhdM:"",mhdJ:""};
  renderPackEin();openSheet("#packEinSheet");
 }
 function kurzDatum(s){ /* "12.03.27", "12.3.2027", "03/2027", "03.2027", "2027-03-12" */
@@ -558,43 +578,72 @@ function gueltig(y,m,d){if(m<1||m>12||d<1||d>new Date(y,m,0).getDate())return nu
 function renderPackEin(){
  if(!pk)return;
  var q={suche:"Name wird bei Open Food Facts gesucht …",off:"Namensvorschlag von Open Food Facts – bitte prüfen.",bekannt:"Bekannte Packung – Name gemerkt.",kein_treffer:"Kein Treffer bei Open Food Facts – bitte Namen eingeben.",fehler:"Open Food Facts nicht erreichbar – bitte Namen eingeben.",offline:"Offline oder nicht erreichbar – bitte Namen eingeben."}[pk.quelle]||"";
- var h='<h2>Packung einlagern</h2><div class="hero">'+packBadge({kategorie:pk.kategorie})+'<div><b>Strichcode '+esc(pk.ean)+'</b><div class="meta" style="margin:2px 0 0">'+(pk.vorhanden?"Schon im Bestand: "+pk.vorhanden+" – wird dazugezählt.":"Originalverpackung, kein Aufkleber nötig.")+"</div></div></div>";
+ var h='<h2>Packung einlagern</h2><div class="hero">'+packBadge({kategorie:pk.kategorie})+'<div><b>Strichcode '+esc(pk.ean)+'</b><div class="meta" style="margin:2px 0 0">'+(pk.vorhanden?"Schon im Bestand: "+pk.vorhandenText+" – wird dazugezählt.":"Originalverpackung, kein Aufkleber nötig.")+"</div></div></div>";
  h+='<h3>Name</h3><input class="txt" id="pkName" type="text" autocomplete="off" placeholder="z. B. TK-Erbsen 750 g" value="'+esc(pk.name)+'"><div class="meta" id="pkQuelle">'+esc(q)+"</div>";
  h+='<h3>Kategorie</h3><div class="chips">'+KAT_ORDER.map(function(k){return '<button class="chip'+(KATS[k].name===pk.kategorie?" on":"")+'" data-pk="'+k+'"><i class="pk" style="background:'+KATS[k].farbe+'"></i>'+KATS[k].name+"</button>"}).join("")+"</div>";
- h+='<h3>Anzahl Packungen</h3><div class="chips">'+[1,2,3,4,5,6].map(function(n){return '<button class="chip'+(pk.n===n?" on":"")+'" data-pn="'+n+'">'+n+"</button>"}).join("")+'</div><div class="stepper"><button id="pkMinus">−</button><b>'+pk.n+'</b><button id="pkPlus">+</button></div>';
- h+='<h3>MHD von der Packung (optional)</h3><div class="two"><input class="txt" id="pkMhd" type="text" inputmode="numeric" autocomplete="off" placeholder="z. B. 12.03.27 oder 03/2027" value="'+esc(pk.mhd)+'"><input class="txt" id="pkMhdD" type="date" aria-label="MHD auswählen" style="flex:none;width:150px" value="'+esc(kurzDatum(pk.mhd)||"")+'"></div><div class="meta" id="pkMhdInfo"></div>';
+ var festG=pk.fest&&pk.modus==="g",festP=pk.fest&&pk.modus!=="g";
+ h+='<h3>Menge zählen in</h3><div class="modus"><button class="chip'+(pk.modus!=="g"?" on":"")+'" data-modus="p"'+(festG?" disabled":"")+'>Packungen</button><button class="chip'+(pk.modus==="g"?" on":"")+'" data-modus="g"'+(festP?" disabled":"")+'>Gramm (g)</button></div>';
+ if(pk.fest)h+='<div class="meta" style="margin-top:6px">Schon im Bestand – die Einheit bleibt wie bisher.</div>';
+ if(pk.modus==="g"){
+  h+='<h3>Menge in Gramm</h3><div class="chips gchips">'+[250,500,750,1000,1500].map(function(g){return '<button class="chip'+(pk.g===g?" on":"")+'" data-pg="'+g+'">'+g+" g</button>"}).join("")+'</div>';
+  h+='<div class="stepper gstep"><button id="pkGMinus">−50 g</button><input id="pkGWert" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Menge in Gramm" value="'+pk.g+' g"><button id="pkGPlus">+50 g</button></div>';
+  if(pk.offG)h+='<div class="meta" style="margin-top:6px">Füllmenge laut Open Food Facts: '+String(pk.offG).replace(".",",")+" g – bitte prüfen.</div>";
+ }else{
+  h+='<h3>Anzahl Packungen</h3><div class="chips">'+[1,2,3,4,5,6].map(function(n){return '<button class="chip'+(pk.n===n?" on":"")+'" data-pn="'+n+'">'+n+"</button>"}).join("")+'</div><div class="stepper"><button id="pkMinus">−</button><b>'+pk.n+'</b><button id="pkPlus">+</button></div>';
+ }
+ h+='<h3>MHD von der Packung (optional)</h3><div class="two mhdsel">'+mhdSelects()+'</div><div class="meta" id="pkMhdInfo"></div>';
  h+='<input class="txt" id="pkNotiz" type="text" autocomplete="off" placeholder="Notiz (optional)" value="'+esc(pk.notiz)+'">';
- h+='<button class="btn big" id="pkSave"'+(pk.name.trim()&&(!pk.mhd.trim()||kurzDatum(pk.mhd))?"":" disabled")+">Einlagern: "+pk.n+(pk.n===1?" Packung":" Packungen")+"</button>";
+ h+='<button class="btn big" id="pkSave"'+(pk.name.trim()?"":" disabled")+">Einlagern: "+(pk.modus==="g"?fmtGramm(pk.g):pk.n+(pk.n===1?" Packung":" Packungen"))+"</button>";
  h+='<button class="btn3" data-close>Abbrechen</button>';
  $("#packEinBody").innerHTML=h;
  mhdInfo();
  var n=$("#pkName");n.oninput=function(){pk.name=n.value;pk.nameGeaendert=true;pkSpeicherAktiv()};
- var m=$("#pkMhd");m.oninput=function(){pk.mhd=m.value;var dd=kurzDatum(m.value);if(dd)$("#pkMhdD").value=dd;mhdInfo();pkSpeicherAktiv()};
- var md=$("#pkMhdD");md.onchange=function(){if(md.value){pk.mhd=dmy(md.value);m.value=pk.mhd}mhdInfo();pkSpeicherAktiv()};
+ var ms=$("#pkMhdM"),js=$("#pkMhdJ");
+ ms.onchange=function(){pk.mhdM=ms.value;if(pk.mhdM&&!pk.mhdJ){var jetzt=new Date();pk.mhdJ=String(+pk.mhdM<jetzt.getMonth()+1?jetzt.getFullYear()+1:jetzt.getFullYear())}if(!pk.mhdM)pk.mhdJ="";renderPackEin()};
+ js.onchange=function(){pk.mhdJ=js.value;if(pk.mhdJ&&!pk.mhdM)pk.mhdM="12";if(!pk.mhdJ)pk.mhdM="";renderPackEin()};
+ var gw=$("#pkGWert");if(gw){gw.onfocus=function(){gw.value=String(pk.g);try{gw.select()}catch(e){}};gw.onchange=function(){var v=parseInt(String(gw.value).replace(/\D/g,""),10);if(v>0){pk.g=Math.min(20000,rund50(v));pk.mengeGeaendert=true}renderPackEin()};gw.onblur=function(){gw.value=pk.g+" g"};}
  $("#pkNotiz").oninput=function(){pk.notiz=this.value};
 }
-function mhdInfo(){var el=$("#pkMhdInfo");if(!el)return;var s=pk.mhd.trim();if(!s){el.textContent="Ohne MHD gilt die übliche Haltbarkeit der Kategorie ab heute.";el.className="meta";return}var d=kurzDatum(s);el.textContent=d?"MHD: "+dmy(d):"Datum nicht erkannt – bitte z. B. 12.03.27 oder 03/2027 eingeben.";el.className="meta"+(d?"":" bad")}
-function pkSpeicherAktiv(){var s=$("#pkSave");if(s)s.disabled=!(pk.name.trim()&&(!pk.mhd.trim()||kurzDatum(pk.mhd)))}
+var MONATE=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+function mhdSelects(){
+ var jetzt=new Date().getFullYear(),ys=[];for(var y=jetzt;y<=jetzt+6;y++)ys.push(y);
+ if(pk.mhdJ&&ys.indexOf(+pk.mhdJ)<0){ys.push(+pk.mhdJ);ys.sort()}
+ var h='<select class="sel" id="pkMhdM" aria-label="MHD Monat"><option value=""'+(pk.mhdM?"":" selected")+">— (kein MHD)</option>";
+ for(var m=1;m<=12;m++)h+='<option value="'+pad(m)+'"'+(pk.mhdM===pad(m)?" selected":"")+">"+pad(m)+" · "+MONATE[m-1]+"</option>";
+ h+='</select><select class="sel" id="pkMhdJ" aria-label="MHD Jahr"><option value=""'+(pk.mhdJ?"":" selected")+'">—</option>';
+ ys.forEach(function(y){h+='<option value="'+y+'"'+(pk.mhdJ===String(y)?" selected":"")+">"+y+"</option>"});
+ return h+"</select>";
+}
+function mhdGewaehlt(){ /* letzter Tag des gewählten Monats, wie bisher bei "03/2027" */
+ if(!pk.mhdM||!pk.mhdJ)return null;var y=+pk.mhdJ,m=+pk.mhdM;return y+"-"+pad(m)+"-"+pad(new Date(y,m,0).getDate());
+}
+function mhdInfo(){var el=$("#pkMhdInfo");if(!el)return;var d=mhdGewaehlt();el.textContent=d?"MHD: "+MONATE[+pk.mhdM-1]+" "+pk.mhdJ+" (bis "+dmy(d)+")":"Ohne MHD gilt die übliche Haltbarkeit der Kategorie ab heute.";el.className="meta"}
+function pkSpeicherAktiv(){var s=$("#pkSave");if(s)s.disabled=!pk.name.trim()}
 $("#packEinBody").addEventListener("click",function(e){
  var t=e.target.closest("button");if(!t||!pk)return;
  if(t.dataset.pk){pk.kategorie=KATS[t.dataset.pk].name;renderPackEin();return}
  if(t.dataset.pn){pk.n=+t.dataset.pn;renderPackEin();return}
+ if(t.dataset.modus){if(pk.fest)return;pk.modus=t.dataset.modus;pk.modusGeaendert=true;renderPackEin();return}
+ if(t.dataset.pg){pk.g=+t.dataset.pg;pk.mengeGeaendert=true;renderPackEin();return}
+ if(t.id==="pkGMinus"){pk.g=Math.max(50,pk.g-50);pk.mengeGeaendert=true;renderPackEin();return}
+ if(t.id==="pkGPlus"){pk.g=Math.min(20000,pk.g+50);pk.mengeGeaendert=true;renderPackEin();return}
  if(t.id==="pkMinus"){pk.n=Math.max(1,pk.n-1);renderPackEin();return}
  if(t.id==="pkPlus"){pk.n=Math.min(99,pk.n+1);renderPackEin();return}
  if(t.id==="pkSave")speichernPackEin();
 });
 function speichernPackEin(){
  if(!pk||!pk.name.trim())return;
- var mhd=pk.mhd.trim()?kurzDatum(pk.mhd):null,cid=rid();
- var op={typ:"pack_einlagern",ean:pk.ean,n:pk.n,name:pk.name.trim(),kategorie:pk.kategorie,mhd:mhd,eingelagert_am:isoDay(),chargeId:cid};
+ var mhd=mhdGewaehlt(),cid=rid(),g=pk.modus==="g",menge=g?pk.g:pk.n;
+ var op={typ:"pack_einlagern",ean:pk.ean,n:menge,name:pk.name.trim(),kategorie:pk.kategorie,mhd:mhd,eingelagert_am:isoDay(),chargeId:cid};
+ if(g)op.einheit="g";
  if(pk.notiz.trim())op.notiz=pk.notiz.trim();
  doOp(op);closeSheet("#packEinSheet");
- showUndo("Eingelagert: "+pk.n+" × "+op.name+(mhd?" · MHD "+dmy(mhd):""),{typ:"pack_zuruecknehmen",ean:pk.ean,chargeId:cid,n:pk.n,name:op.name});
+ showUndo("Eingelagert: "+(g?fmtGramm(menge)+" ":pk.n+" × ")+op.name+(mhd?" · MHD "+dmy(mhd):""),{typ:"pack_zuruecknehmen",ean:pk.ean,chargeId:cid,n:menge,name:op.name});
 }
 
 /* ---------- Packung entnehmen ---------- */
-var curPack=null,packUndo=null,packLeer=null;
-function openPack(ean){curPack=ean;packUndo=null;packLeer=null;if(!packAt(ean)){handleEan(ean);return}renderPack();openSheet("#packSheet")}
+var curPack=null,packUndo=null,packLeer=null,pkEnt=50;
+function openPack(ean){curPack=ean;packUndo=null;packLeer=null;pkEnt=50;if(!packAt(ean)){handleEan(ean);return}renderPack();openSheet("#packSheet")}
 function entnahmePlan(p,n){ /* welche Chargen würden entnommen (für Rückgängig) */
  var rest=Math.min(n,p.anzahl),out=[];chargenSort(p.chargen).forEach(function(c){if(rest<=0)return;var x=Math.min(rest,c.anzahl);out.push({id:c.id,mhd:c.mhd||null,anzahl:x,eingelagert_am:c.eingelagert_am});rest-=x});return out;
 }
@@ -609,9 +658,17 @@ function renderPack(){
   var fd=packFaelligDatum(p),f=packFaellig(p);
   h='<div class="hero">'+packBadge(p)+"<div><b>"+esc(p.name)+'</b><div class="meta" style="margin:2px 0 0">'+esc(p.kategorie)+" · Strichcode "+esc(p.ean)+"</div></div></div>";
   var weitere=(p.chargen||[]).filter(function(c){return c.mhd&&c.mhd!==p.mhd}).length;
-  h+='<div class="rest"><b>noch '+p.anzahl+(p.anzahl===1?" Packung":" Packungen")+"</b><span>eingelagert "+alter(p.eingelagert_am)+(p.mhd?" · MHD "+dmy(p.mhd)+(weitere?" (frühestes von mehreren)":""):" · kein MHD, Frist "+dmy(fd))+"</span>"+(f==="ueber"?'<div class="tag ueber" style="display:inline-block;margin-top:6px">'+(p.mhd?"MHD überschritten":"Verbrauchsfrist überschritten")+"</div>":f==="bald"?'<div class="tag bald" style="display:inline-block;margin-top:6px">bald verbrauchen</div>':"")+(p.notiz?'<div class="meta" style="margin:6px 0 0">'+esc(p.notiz)+"</div>":"")+"</div>";
+  h+='<div class="rest"><b>noch '+(istG(p)?fmtGramm(p.anzahl):p.anzahl+(p.anzahl===1?" Packung":" Packungen"))+"</b><span>eingelagert "+alter(p.eingelagert_am)+(p.mhd?" · MHD "+dmy(p.mhd)+(weitere?" (frühestes von mehreren)":""):" · kein MHD, Frist "+dmy(fd))+"</span>"+(f==="ueber"?'<div class="tag ueber" style="display:inline-block;margin-top:6px">'+(p.mhd?"MHD überschritten":"Verbrauchsfrist überschritten")+"</div>":f==="bald"?'<div class="tag bald" style="display:inline-block;margin-top:6px">bald verbrauchen</div>':"")+(p.notiz?'<div class="meta" style="margin:6px 0 0">'+esc(p.notiz)+"</div>":"")+"</div>";
+  if(istG(p)){
+   var w=Math.min(pkEnt||50,p.anzahl);
+   h+='<h3>Entnehmen</h3><div class="gent"><button class="btn2" data-gk="50"'+(p.anzahl<50?" disabled":"")+'>−50 g</button><button class="btn2" data-gk="100"'+(p.anzahl<100?" disabled":"")+'>−100 g</button><button class="btn2" data-gk="250"'+(p.anzahl<250?" disabled":"")+'>−250 g</button></div>';
+   h+='<div class="stepper gstep ent"><button id="pkEMinus" aria-label="50 g weniger">−50 g</button><input id="pkEWert" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Entnahmemenge in Gramm" value="'+w+' g"><button id="pkEPlus" aria-label="50 g mehr">+50 g</button></div>';
+   h+='<button class="btn big" id="pkEOk">Entnehmen: '+fmtGramm(w)+"</button>";
+   h+='<div class="two" style="gap:12px"><button class="btn2" id="pkPlus1">+ Gramm einlagern</button><button class="btn2 red" id="pkAll">Rest entnehmen (leer)</button></div>';
+  }else{
   h+='<button class="btn big" id="pk1">1 Packung entnehmen</button>';
   h+='<div class="two"><button class="btn2" id="pkPlus1">+1 Packung einlagern</button>'+(p.anzahl>1?'<button class="btn2 red" id="pkAll">Alle entnehmen</button>':"")+"</div>";
+  }
   if(packUndo)h+='<button class="btn3" id="pkUndo">↶ Rückgängig</button>';
   h+='<button class="btn3" data-close>Schließen</button>';
  }
@@ -619,16 +676,21 @@ function renderPack(){
  var on=function(id,f){var el=$(id);if(el)el.addEventListener("click",f)};
  on("#pk1",function(){packEntnehmen(1)});on("#pkAll",function(){packEntnehmen(Infinity)});
  on("#pkPlus1",function(){var q=packAt(curPack);closeSheet("#packSheet");openPackEin(curPack,{name:q.name,kategorie:q.kategorie,n:1})});
+ on("#pkEMinus",function(){var q=packAt(curPack);pkEnt=Math.max(Math.min(50,q.anzahl),Math.min(pkEnt||50,q.anzahl)-50);renderPack()});
+ on("#pkEPlus",function(){var q=packAt(curPack);pkEnt=Math.min(q.anzahl,Math.min(pkEnt||50,q.anzahl)+50);renderPack()});
+ on("#pkEOk",function(){var q=packAt(curPack);packEntnehmen(Math.min(pkEnt||50,q.anzahl));pkEnt=50});
+ var ew=$("#pkEWert");if(ew){var q0=packAt(curPack);ew.onfocus=function(){ew.value=String(Math.min(pkEnt||50,q0.anzahl));try{ew.select()}catch(e){}};ew.onchange=function(){var v=parseInt(String(ew.value).replace(/\D/g,""),10);if(v>0)pkEnt=Math.min(q0.anzahl,rund50(v));renderPack()};ew.onblur=function(){ew.value=Math.min(pkEnt||50,q0.anzahl)+" g"}}
+ Array.prototype.forEach.call(document.querySelectorAll("#packBody [data-gk]"),function(b){b.addEventListener("click",function(){packEntnehmen(+b.dataset.gk)})});
  on("#pkUndo",function(){doUndo(packUndo);packUndo=null;packLeer=null;renderPack()});
  on("#pkNeu",function(){var e=curPack,bek=eanBekannt(e)||{};closeSheet("#packSheet");openPackEin(e,{name:bek.name||packLeer||"",kategorie:bek.kategorie})});
 }
 function packEntnehmen(n){
  var p=packAt(curPack);if(!p)return;
  var plan=entnahmePlan(p,n),snap=clone(p),eff=plan.reduce(function(s,c){return s+c.anzahl},0);
- var inv={typ:"pack_zurueck",ean:p.ean,chargen:plan,name:p.name,kategorie:p.kategorie};
+ var inv={typ:"pack_zurueck",ean:p.ean,chargen:plan,name:p.name,kategorie:p.kategorie};if(istG(p))inv.einheit="g";
  doOp({typ:"pack_entnehmen",ean:p.ean,n:eff,name:p.name});
  packUndo=inv;var rest=snap.anzahl-eff;if(rest<=0)packLeer=snap.name;
- if(rest>0)showUndo("Entnommen: "+eff+" × "+snap.name+" · noch "+rest,inv);else showUndo(snap.name+": aufgebraucht",inv);
+ if(rest>0)showUndo("Entnommen: "+(istG(snap)?fmtGramm(eff)+" ":eff+" × ")+snap.name+" · noch "+(istG(snap)?fmtGramm(rest):rest),inv);else showUndo(snap.name+": aufgebraucht",inv);
  renderPack();
 }
 
