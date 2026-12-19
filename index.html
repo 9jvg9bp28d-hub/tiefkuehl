@@ -148,7 +148,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="5f4d2c7e58";
+var VERSION="c17c579ef1";
 var REPO="9jvg9bp28d-hub/tiefkuehl", BRANCH="daten", FILE="bestand.enc.json";
 var API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
 var LS={key:"tk-key",token:"tk-token",base:"tk-base",queue:"tk-queue",hinweise:"tk-hinweise",ansicht:"tk-ansicht",orte:"tk-orte",undo:"tk-undo"};
@@ -345,7 +345,7 @@ function render(){
  $("#list").innerHTML=h;
 }
 $("#seg").addEventListener("click",function(e){var x=e.target.closest("button");if(!x)return;ansicht=x.dataset.a;lsSet(LS.ansicht,ansicht);render()});
-$("#orte").addEventListener("click",function(e){var x=e.target.closest("button");if(!x)return;var o=x.dataset.o,i=orteAn.indexOf(o);if(i>=0)orteAn.splice(i,1);else orteAn.push(o);orteAn.sort(function(a,c){return ORT_ORDER.indexOf(a)-ORT_ORDER.indexOf(c)});lsSet(LS.orte,JSON.stringify(orteAn));render()});
+$("#orte").addEventListener("click",function(e){var x=e.target.closest("button");if(!x)return;var o=x.dataset.o; /* Solo-Toggle: Tipp = nur dieser Lagerort; erneuter Tipp auf den einzeln aktiven = alle an */ orteAn=(orteAn.length===1&&orteAn[0]===o)?ORT_ORDER.slice():[o];lsSet(LS.orte,JSON.stringify(orteAn));render()});
 $("#list").addEventListener("click",function(e){var r=e.target.closest(".row");if(!r)return;if(r.dataset.ean)openPack(r.dataset.ean);else openCode(r.dataset.code)});
 document.addEventListener("click",function(e){if(e.target.matches("[data-close]")){var s=e.target.closest(".sheet");closeSheet(s)}});
 function openSheet(id){$("#undoBar").classList.remove("open");$(id).classList.add("open")}
