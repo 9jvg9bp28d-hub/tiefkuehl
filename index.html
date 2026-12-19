@@ -41,9 +41,9 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 .info small{display:block;font-size:12px;color:#8e8e93;margin-top:1px}
 .tag{flex:none;font-size:12px;font-weight:700;border-radius:8px;padding:4px 7px}
 .tag.bald{background:#fff1d6;color:#b25000}
-.orte{display:flex;gap:8px;margin:-4px 0 12px}.orte button{flex:1;min-width:0;height:46px;border:1.5px solid #d1d1d6;background:#fff;border-radius:12px;font-size:15px;font-weight:600;font-family:inherit;color:#8e8e93;padding:0 4px;white-space:nowrap}.orte button.on{border-color:#0a66d6;background:#e3effc;color:#0a66d6}
+.orte{display:flex;gap:8px;margin:-4px 0 12px}.orte button{flex:1;min-width:0;height:46px;border:1.5px solid #d1d1d6;background:#fff;border-radius:12px;font-size:14px;font-weight:600;font-family:inherit;color:#8e8e93;padding:0 2px;white-space:nowrap;letter-spacing:-.2px}.orte button.on{border-color:#0a66d6;background:#e3effc;color:#0a66d6}
 .korr{display:flex;align-items:center;gap:8px;margin:10px 0 4px}.korr span{font-size:14px;color:#8e8e93;font-weight:600}.korr button{flex:1;height:44px;border:1.5px dashed #b0b0b8;background:#fff;border-radius:12px;font-size:16px;font-weight:600;font-family:inherit;color:#3a3a3c;padding:0 6px;white-space:nowrap}
-.otag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;background:#eef3e6;color:#3b6b1f}.otag.ks{background:#e4f1fb;color:#0b5c99}.tag.ueber{background:#ffe0e0;color:#d70015}
+.info .otag,.otag{display:inline-block;width:auto;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;background:#eef3e6;color:#3b6b1f}.otag.ks{background:#e4f1fb;color:#0b5c99}.tag.ueber{background:#ffe0e0;color:#d70015}
 .empty{text-align:center;color:#8e8e93;font-size:15px;padding:30px 10px;line-height:1.5}
 .bottom{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:24px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,rgba(242,242,247,0),#f2f2f7 40%);z-index:5}
 .btn{display:block;width:100%;background:#34c759;color:#fff;border:0;border-radius:18px;height:58px;font-size:19px;font-weight:700;font-family:inherit}
@@ -148,7 +148,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="645597912d";
+var VERSION="5f4d2c7e58";
 var REPO="9jvg9bp28d-hub/tiefkuehl", BRANCH="daten", FILE="bestand.enc.json";
 var API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
 var LS={key:"tk-key",token:"tk-token",base:"tk-base",queue:"tk-queue",hinweise:"tk-hinweise",ansicht:"tk-ansicht",orte:"tk-orte",undo:"tk-undo"};
