@@ -43,6 +43,7 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 .tag.bald{background:#fff1d6;color:#b25000}
 .orte{display:flex;gap:8px;margin:-4px 0 12px}.orte button{flex:1;min-width:0;height:46px;border:1.5px solid #d1d1d6;background:#fff;border-radius:12px;font-size:14px;font-weight:600;font-family:inherit;color:#8e8e93;padding:0 2px;white-space:nowrap;letter-spacing:-.2px}.orte button.on{border-color:#0a66d6;background:#e3effc;color:#0a66d6}
 .korr{display:flex;align-items:center;gap:8px;margin:10px 0 4px}.korr span{font-size:14px;color:#8e8e93;font-weight:600}.korr button{flex:1;height:44px;border:1.5px dashed #b0b0b8;background:#fff;border-radius:12px;font-size:16px;font-weight:600;font-family:inherit;color:#3a3a3c;padding:0 6px;white-space:nowrap}
+.btn2.ohne{width:100%;margin:2px 0 12px;height:50px;font-size:17px}
 .info .otag,.otag{display:inline-block;width:auto;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;background:#eef3e6;color:#3b6b1f}.otag.ks{background:#e4f1fb;color:#0b5c99}.tag.ueber{background:#ffe0e0;color:#d70015}
 .empty{text-align:center;color:#8e8e93;font-size:15px;padding:30px 10px;line-height:1.5}
 .bottom{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:24px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,rgba(242,242,247,0),#f2f2f7 40%);z-index:5}
@@ -148,7 +149,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="c17c579ef1";
+var VERSION="bbeb314e7d";
 var REPO="9jvg9bp28d-hub/tiefkuehl", BRANCH="daten", FILE="bestand.enc.json";
 var API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
 var LS={key:"tk-key",token:"tk-token",base:"tk-base",queue:"tk-queue",hinweise:"tk-hinweise",ansicht:"tk-ansicht",orte:"tk-orte",undo:"tk-undo"};
@@ -316,7 +317,7 @@ function rowHtml(it){
 }
 function prowHtml(p){
  var f=packFaellig(p),fd=packFaelligDatum(p);
- return '<div class="row" data-ean="'+esc(p.ean)+'">'+packBadge(p)+'<div class="info"><b>'+esc(p.name)+ortTag(p)+"</b><span>"+(istG(p)?fmtGramm(p.anzahl)+" · Großpackung":p.anzahl+(p.anzahl===1?" Packung":" Packungen")+" · Originalverpackung")+"</span><small>eingelagert "+alter(p.eingelagert_am)+(p.mhd?" · MHD "+dmy(p.mhd):" · Frist "+dmy(fd))+"</small></div>"+(f==="ueber"?'<span class="tag ueber">überfällig</span>':f==="bald"?'<span class="tag bald">bald</span>':"")+"</div>";
+ return '<div class="row" data-ean="'+esc(p.ean)+'">'+packBadge(p)+'<div class="info"><b>'+esc(p.name)+ortTag(p)+"</b><span>"+(istG(p)?fmtGramm(p.anzahl)+" · Großpackung":p.anzahl+(p.anzahl===1?" Packung":" Packungen")+(istOhne(p.ean)?" · ohne Code":" · Originalverpackung"))+"</span><small>eingelagert "+alter(p.eingelagert_am)+(p.mhd?" · MHD "+dmy(p.mhd):" · Frist "+dmy(fd))+"</small></div>"+(f==="ueber"?'<span class="tag ueber">überfällig</span>':f==="bald"?'<span class="tag bald">bald</span>':"")+"</div>";
 }
 function render(){
  renderSub();
@@ -413,10 +414,11 @@ function renderEin(){
  if(ein.code&&!ein.zeigCodes){
   h+='<div class="hero">'+badge(ein.code)+"<div><b>"+KATS[katOf(ein.code)].name+'</b><button class="toggle" id="eCode">Anderen Code wählen</button></div></div>';
  }else{
+  h+='<button class="btn2 ohne" id="eOhne">✍️ Ohne Code einlagern</button><div class="meta" style="margin:-2px 0 6px">Für Sachen ohne Aufkleber und ohne Strichcode – Name und Kategorie wählst du selbst.</div>';
   h+='<div class="meta">Welcher Aufkleber kommt drauf? Freie Codes:</div>';
   KAT_ORDER.forEach(function(k){var f=freeCodes(k);h+='<h3>'+KATS[k].name+" ("+f.length+" frei)</h3><div class=\"chips\">"+f.map(function(c){return'<button class="chip code" data-c="'+c+'" style="border-color:'+(KATS[k].farbe==="#ffffff"?"#aaa":KATS[k].farbe)+'">'+c+"</button>"}).join("")+(f.length?"":'<span class="meta">Alle belegt</span>')+"</div>"});
   h+='<div style="height:10px"></div><button class="btn3" data-close>Abbrechen</button>';
-  $("#einBody").innerHTML=h;return wireEin();
+  $("#einBody").innerHTML=h;var rw=wireEin();var oc=$("#eOhne");if(oc)oc.onclick=function(){closeSheet("#einSheet");openPackEin("x"+rid(),{name:"",kategorie:"Gemüse/Beilagen",quelle:"manuell"})};return rw;
  }
  var k=katOf(ein.code),kat=KATALOG[k]||[];
  h+="<h3>Inhalt</h3><div class=\"items\">"+kat.map(function(x,i){return'<button class="item'+(ein.item===i?" on":"")+'" data-i="'+i+'">'+esc(x.n)+"<small>"+esc(x.g)+(x.r?" · Rezept":"")+"</small></button>"}).join("")+'<button class="item'+(ein.frei?" on":"")+'" data-i="frei">Anderes …<small>freier Name</small></button></div>';
@@ -498,15 +500,17 @@ function packFaelligDatum(p){
  var k=katKeyVonName(p.kategorie);return addMonths(p.eingelagert_am,KATS[k].monate);
 }
 function packFaellig(p){var t=daysBetween(isoDay(),packFaelligDatum(p));return t<0?"ueber":(t<=14?"bald":"")}
-function packBadge(p){var k=KATS[katKeyVonName(p.kategorie)];if(istG(p))return '<span class="badge pack" style="border-color:'+(k.farbe==="#ffffff"?"#999":k.farbe)+';font-size:14px"><small>Gramm</small>'+(p.anzahl!=null?Math.round(p.anzahl)+"g":"")+"</span>";
- return '<span class="badge pack" style="border-color:'+(k.farbe==="#ffffff"?"#999":k.farbe)+'"><small>Packung</small>'+(p.anzahl!=null?"×"+p.anzahl:"")+"</span>"}
+function packBadge(p){var k=KATS[katKeyVonName(p.kategorie)];if(istG(p))return '<span class="badge pack" style="border-color:'+(k.farbe==="#ffffff"?"#999":k.farbe)+';font-size:14px"><small>'+(istOhne(p.ean)?"Ohne Code":"Gramm")+'</small>'+(p.anzahl!=null?Math.round(p.anzahl)+"g":"")+"</span>";
+ return '<span class="badge pack" style="border-color:'+(k.farbe==="#ffffff"?"#999":k.farbe)+'"><small>'+(istOhne(p.ean)?"Ohne Code":"Packung")+'</small>'+(p.anzahl!=null?"×"+p.anzahl:"")+"</span>"}
+/* Einträge ohne Code: Schlüssel "x…" (nie 8/13 Ziffern, kollidiert weder mit EAN noch mit Aufkleber-Codes) */
+function istOhne(e){return /^x/.test(String(e||""))}
 function istG(p){return !!p&&p.einheit==="g"}
 /* Lagerort: kt = Kühltruhe (Standard, auch für alle Aufkleber-Codes und alte Einträge ohne Feld), ks = Kühlschrank, vr = Vorräte */
 function ortOf(p){return p&&ORTE[p.ort]?p.ort:"kt"}
 function ortTag(p){var o=ortOf(p);return o==="kt"?"":'<span class="otag '+o+'">'+ORTE[o]+"</span>"}
 function fmtGramm(g){return Math.round(g)+" g"}
 function rund50(g){return Math.max(50,Math.round(g/50)*50)}
-function merkeEan(d,ean,name,kat,ort){d.ean_namen=d.ean_namen||{};var e={name:name,kategorie:kat};if(ort&&ORTE[ort])e.ort=ort;else{var alt=d.ean_namen[ean];if(alt&&alt.ort)e.ort=alt.ort}d.ean_namen[ean]=e}
+function merkeEan(d,ean,name,kat,ort){if(istOhne(ean))return;d.ean_namen=d.ean_namen||{};var e={name:name,kategorie:kat};if(ort&&ORTE[ort])e.ort=ort;else{var alt=d.ean_namen[ean];if(alt&&alt.ort)e.ort=alt.ort}d.ean_namen[ean]=e}
 
 var PACK_TYPEN=["pack_einlagern","pack_entnehmen","pack_zurueck","pack_zuruecknehmen","pack_ort","pack_korrektur"];
 function applyPackOp(d,op,konf){
@@ -624,7 +628,7 @@ function gueltig(y,m,d){if(m<1||m>12||d<1||d>new Date(y,m,0).getDate())return nu
 function renderPackEin(){
  if(!pk)return;
  var q={suche:"Name wird bei Open Food Facts gesucht …",off:"Namensvorschlag von Open Food Facts – bitte prüfen.",bekannt:"Bekannte Packung – Name gemerkt.",kein_treffer:"Kein Treffer bei Open Food Facts – bitte Namen eingeben.",fehler:"Open Food Facts nicht erreichbar – bitte Namen eingeben.",offline:"Offline oder nicht erreichbar – bitte Namen eingeben."}[pk.quelle]||"";
- var h='<h2>Packung einlagern</h2><div class="hero">'+packBadge({kategorie:pk.kategorie})+'<div><b>Strichcode '+esc(pk.ean)+'</b><div class="meta" style="margin:2px 0 0">'+(pk.vorhanden?"Schon im Bestand: "+pk.vorhandenText+" – wird dazugezählt.":"Originalverpackung, kein Aufkleber nötig.")+"</div></div></div>";
+ var oh=istOhne(pk.ean);var h='<h2>'+(oh?"Ohne Code einlagern":"Packung einlagern")+'</h2><div class="hero">'+packBadge({kategorie:pk.kategorie,ean:pk.ean})+'<div><b>'+(oh?"Ohne Aufkleber":"Strichcode "+esc(pk.ean))+'</b><div class="meta" style="margin:2px 0 0">'+(pk.vorhanden?"Schon im Bestand: "+pk.vorhandenText+" – wird dazugezählt.":(oh?"Bitte Name und Kategorie wählen.":"Originalverpackung, kein Aufkleber nötig."))+"</div></div></div>";
  h+='<h3>Name</h3><input class="txt" id="pkName" type="text" autocomplete="off" placeholder="z. B. TK-Erbsen 750 g" value="'+esc(pk.name)+'"><div class="meta" id="pkQuelle">'+esc(q)+"</div>";
  h+='<h3>Kategorie</h3><div class="chips">'+KAT_ORDER.map(function(k){return '<button class="chip'+(KATS[k].name===pk.kategorie?" on":"")+'" data-pk="'+k+'"><i class="pk" style="background:'+KATS[k].farbe+'"></i>'+KATS[k].name+"</button>"}).join("")+"</div>";
  h+='<h3>Lagerort</h3><div class="chips">'+ORT_ORDER.map(function(o){return '<button class="chip'+(pk.ort===o?" on":"")+'" data-po="'+o+'">'+ORTE[o]+"</button>"}).join("")+"</div>";
@@ -718,12 +722,12 @@ function renderPack(){
  var p=packAt(curPack),h="";
  if(!p){
   var bek=eanBekannt(curPack)||{};
-  h='<div class="hero">'+packBadge({kategorie:bek.kategorie||"Gemüse/Beilagen"})+"<div><b>"+esc(packLeer||bek.name||curPack)+' ist aufgebraucht</b><div class="meta" style="margin:2px 0 0">Strichcode '+esc(curPack)+"</div></div></div>";
+  h='<div class="hero">'+packBadge({kategorie:bek.kategorie||"Gemüse/Beilagen"})+"<div><b>"+esc(packLeer||bek.name||curPack)+' ist aufgebraucht</b><div class="meta" style="margin:2px 0 0">'+(istOhne(curPack)?"Ohne Code":"Strichcode "+esc(curPack))+"</div></div></div>";
   if(packUndo)h+='<button class="btn3" id="pkUndo">↶ Rückgängig</button>';
   h+='<button class="btn2" id="pkNeu">Wieder einlagern</button><button class="btn3" data-close>Schließen</button>';
  }else{
   var fd=packFaelligDatum(p),f=packFaellig(p);
-  h='<div class="hero">'+packBadge(p)+"<div><b>"+esc(p.name)+'</b><div class="meta" style="margin:2px 0 0">'+esc(p.kategorie)+" · Strichcode "+esc(p.ean)+"</div></div></div>";
+  h='<div class="hero">'+packBadge(p)+"<div><b>"+esc(p.name)+'</b><div class="meta" style="margin:2px 0 0">'+esc(p.kategorie)+" · "+(istOhne(p.ean)?"Ohne Code":"Strichcode "+esc(p.ean))+"</div></div></div>";
   var weitere=(p.chargen||[]).filter(function(c){return c.mhd&&c.mhd!==p.mhd}).length;
   h+='<div class="rest"><b>noch '+(istG(p)?fmtGramm(p.anzahl):p.anzahl+(p.anzahl===1?" Packung":" Packungen"))+"</b><span>eingelagert "+alter(p.eingelagert_am)+(p.mhd?" · MHD "+dmy(p.mhd)+(weitere?" (frühestes von mehreren)":""):" · kein MHD, Frist "+dmy(fd))+"</span>"+(f==="ueber"?'<div class="tag ueber" style="display:inline-block;margin-top:6px">'+(p.mhd?"MHD überschritten":"Verbrauchsfrist überschritten")+"</div>":f==="bald"?'<div class="tag bald" style="display:inline-block;margin-top:6px">bald verbrauchen</div>':"")+(p.notiz?'<div class="meta" style="margin:6px 0 0">'+esc(p.notiz)+"</div>":"")+"</div>";
   h+='<h3>Lagerort</h3><div class="chips">'+ORT_ORDER.map(function(o){return '<button class="chip'+(ortOf(p)===o?" on":"")+'" data-pko="'+o+'">'+ORTE[o]+"</button>"}).join("")+"</div>";
