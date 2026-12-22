@@ -18,9 +18,13 @@ html{-webkit-text-size-adjust:100%}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;background:#f2f2f7;color:#000;padding:0 10px calc(110px + env(safe-area-inset-bottom));}
 header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 2px 10px}
 h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
-.sub{font-size:13px;color:#8e8e93;margin-top:2px}
-.sub.bad{color:#d70015}.sub.warn{color:#b25000}
-.pill{background:#e3effc;color:#0a66d6;border:1px solid #c9ddf6;border-radius:30px;padding:10px 14px;font-size:14px;font-weight:600;white-space:nowrap;font-family:inherit}
+.sub{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#248a3d;background:#e6f6ea;border:1px solid #bde5c8;border-radius:20px;padding:5px 11px;margin-top:5px;min-height:30px;font-family:inherit;cursor:pointer;text-align:left;max-width:100%}
+.sub .dot{width:8px;height:8px;border-radius:50%;background:#34c759;flex:none}
+.sub.sync{color:#0a66d6;background:#e3effc;border-color:#c9ddf6}.sub.sync .dot{background:#0a66d6}
+.sub.warn{color:#b25000;background:#fff4df;border-color:#f5d59c}.sub.warn .dot{background:#ff9500}
+.sub.bad{color:#d70015;background:#ffe5e5;border-color:#f7bcbc}.sub.bad .dot{background:#ff3b30}
+.sub.idle{color:#6c6c70;background:#e8e8ed;border-color:#d1d1d6}.sub.idle .dot{background:#8e8e93}
+.pill{background:#e3effc;color:#0a66d6;border:1px solid #c9ddf6;border-radius:30px;min-height:46px;padding:10px 14px;font-size:14px;font-weight:600;white-space:nowrap;font-family:inherit;cursor:pointer}
 .sum{display:flex;gap:8px;margin-bottom:10px}
 .sum div{flex:1;background:#fff;border-radius:16px;padding:10px 8px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.05)}
 .sum b{display:block;font-size:22px}.sum span{font-size:12px;color:#8e8e93}
@@ -76,7 +80,9 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 input.txt,textarea.txt{width:100%;height:48px;border:1px solid #d1d1d6;border-radius:12px;padding:0 12px;font-size:16px;font-family:inherit;background:#fff;margin-bottom:8px;-webkit-appearance:none}
 textarea.txt{height:64px;padding:12px;resize:none;line-height:1.3;word-break:break-all;display:block}
 textarea.txt.mask{-webkit-text-security:disc}
-.rowbtn{display:flex;gap:8px;margin-bottom:8px}.rowbtn button{flex:1;margin:0;min-height:44px;height:auto;padding:6px 8px;font-size:15px;line-height:1.2}
+.rowbtn{display:flex;gap:12px;margin-bottom:12px}.rowbtn button{flex:1;margin:0;min-height:46px;height:auto;padding:8px 10px;font-size:15px;line-height:1.2}
+.hub-actions{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}.hub-actions button{margin-bottom:0}
+.ptr{text-align:center;font-size:13px;font-weight:600;color:#0a66d6;height:0;overflow:hidden;transition:height .18s;line-height:32px}.ptr.on{height:32px}
 .hero{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .hero .badge{min-width:86px;height:58px;font-size:26px;border-radius:14px}
 .hero b{font-size:20px;display:block;line-height:1.2}
@@ -119,8 +125,9 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 </style>
 </head>
 <body>
+<div class="ptr" id="ptr">↻ Aktualisiere vom Daten-Hub …</div>
 <header>
-  <div><h1>Tiefkühler</h1><div class="sub" id="sub"></div></div>
+  <div style="min-width:0"><h1>Tiefkühler</h1><button type="button" class="sub idle" id="sub"><span class="dot"></span><span id="subTxt">Lade …</span></button></div>
   <button class="pill" id="setBtn">⚙︎ Einstellungen</button>
 </header>
 <div class="sum" id="sum"></div>
@@ -149,10 +156,9 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="bbeb314e7d";
-var REPO="9jvg9bp28d-hub/tiefkuehl", BRANCH="daten", FILE="bestand.enc.json";
-var API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
-var LS={key:"tk-key",token:"tk-token",base:"tk-base",queue:"tk-queue",hinweise:"tk-hinweise",ansicht:"tk-ansicht",orte:"tk-orte",undo:"tk-undo"};
+var VERSION="8b6d834ea5";
+var DEFAULT_HUB_URL="https://hub.ruecker-cloud.de";
+var LS={hubUrl:"tk-hub-url",token:"tk-hub-token",base:"tk-base",queue:"tk-queue",outbox:"tk-outbox",hinweise:"tk-hinweise",ansicht:"tk-ansicht",orte:"tk-orte",undo:"tk-undo"};
 var KATS={
  F:{name:"Fleisch",farbe:"#e53935",text:"#fff",n:20,monate:3},
  H:{name:"Geflügel",farbe:"#fbc02d",text:"#000",n:20,monate:3},
@@ -195,10 +201,11 @@ function badge(code,cls){var k=KATS[katOf(code)]||{farbe:"#ccc",text:"#000"};ret
 function faellig(it){var t=daysBetween(isoDay(),it.verbrauchen_bis);return t<0?"ueber":(t<=14?"bald":"")}
 
 /* ---------- Zustand: Basis (letzter bekannter Stand vom Server) + Warteschlange eigener Änderungen ---------- */
-function leer(){return{v:1,schema:"tiefkuehl-bestand-1",aktualisiert:null,bestand:[],verlauf:[],op_ids:[]}}
-function norm(d){d=d||leer();d.bestand=d.bestand||[];d.verlauf=d.verlauf||[];d.op_ids=d.op_ids||[];return d}
-var base={sha:null,salt:null,data:leer()},queue=[],view=leer(),hinweise=[];
-try{var b0=JSON.parse(lsGet(LS.base));if(b0&&b0.data)base=b0;base.data=norm(base.data)}catch(e){}
+function leer(){return{v:1,schema:"tiefkuehl-bestand-1",aktualisiert:null,bestand:[],packungen:[],ean_namen:{},verlauf:[],op_ids:[]}}
+function norm(d){d=d||leer();d.bestand=d.bestand||[];d.packungen=d.packungen||[];d.ean_namen=d.ean_namen||{};d.verlauf=d.verlauf||[];d.op_ids=d.op_ids||[];return d}
+var base={syncedAt:null,data:leer()},queue=[],outbox=null,view=leer(),hinweise=[];
+try{var b0=JSON.parse(lsGet(LS.base));if(b0&&b0.data)base={syncedAt:b0.syncedAt||null,data:norm(b0.data)}}catch(e){}
+try{var ob0=JSON.parse(lsGet(LS.outbox));if(ob0&&ob0.key&&ob0.payload)outbox=ob0}catch(e){}
 try{queue=JSON.parse(lsGet(LS.queue))||[]}catch(e){queue=[]}
 try{hinweise=JSON.parse(lsGet(LS.hinweise))||[]}catch(e){hinweise=[]}
 var geraet=/iPhone/.test(navigator.userAgent)?"iPhone":/iPad/.test(navigator.userAgent)?"iPad":"Browser";
@@ -231,65 +238,217 @@ function applyOp(d,op,konf){
 function recompute(){view=clone(base.data);queue.forEach(function(op){applyOp(view,op,null)})}
 function itemAt(code){for(var i=0;i<view.bestand.length;i++)if(view.bestand[i].code===code)return view.bestand[i];return null}
 
-/* ---------- Verschlüsselung (AES-256-GCM, PBKDF2-SHA256 600.000, wie data.enc.json der Trainings-App) ---------- */
-var keyCache={};
-var b64d=function(t){return Uint8Array.from(atob(t),function(c){return c.charCodeAt(0)})};
-var b64e=function(u){var s="";for(var i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
-async function derive(pw,salt,iter){
- var ck=salt+":"+iter+":"+pw.length+pw.slice(-3);if(keyCache[ck]&&keyCache[ck].pw===pw)return keyCache[ck].k;
- var km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
- var k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64d(salt),iterations:iter,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
- keyCache[ck]={pw:pw,k:k};return k;
-}
-async function decryptEnv(env,pw){var k=await derive(pw,env.salt,env.iter);var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(env.iv)},k,b64d(env.ct));return JSON.parse(new TextDecoder().decode(pt))}
-async function encryptEnv(obj,pw,salt){
- salt=salt||b64e(crypto.getRandomValues(new Uint8Array(16)));var iv=crypto.getRandomValues(new Uint8Array(12));
- var k=await derive(pw,salt,600000);var ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(obj))));
- return{v:1,kdf:"PBKDF2-SHA256",iter:600000,cipher:"AES-256-GCM",salt:salt,iv:b64e(iv),ct:b64e(ct)};
+/* ---------- Daten-Hub Mapping & Offline-First-Synchronisierung ---------- */
+function normHubUrl(u){var s=String(u||"").trim().replace(/\/+$/,"");return s||DEFAULT_HUB_URL}
+var getHubUrl=function(){return normHubUrl(lsGet(LS.hubUrl))};
+var getToken=function(){return String(lsGet(LS.token)||"").trim()};
+function saveOutbox(){lsSet(LS.outbox,outbox?JSON.stringify(outbox):null)}
+
+var HUB_AKTION_MAP={"in":"eingelagert","out":"entnommen","adjust":"angepasst","move":"verschoben","undo":"rückgängig"};
+var HUB_SEND_AKTION={"eingelagert":"eingelagert","entnommen":"entnommen","aufgebraucht":"entnommen","rückgängig":"rückgängig","umgelagert":"ort","ort":"ort","korrigiert":"korrektur","korrektur":"korrektur","angepasst":"korrektur"};
+
+function mapHubExport(exp){
+ var d=leer();
+ if(!exp||typeof exp!=="object")return d;
+ d.aktualisiert=exp.exported_at||nowIso();
+ var items=Array.isArray(exp.items)?exp.items:[];
+ items.forEach(function(it){
+  if(!it||!it.name)return;
+  if(it.item_kind==="code"&&it.code){
+   var qty=Number(it.quantity)||0;
+   if(qty<=0)return;
+   var bItem={
+    id:String(it.id||rid()),
+    code:String(it.code),
+    name:String(it.name),
+    kategorie:String(it.category||"Sonstiges"),
+    portionen_rest:qty,
+    portionen_start:it.initial_quantity!=null?Number(it.initial_quantity):qty,
+    portionsgroesse:String(it.portion_size_text||""),
+    eingefroren_am:String(it.stored_at||isoDay()),
+    verbrauchen_bis:String(it.best_before||addMonths(it.stored_at||isoDay(),3))
+   };
+   if(it.recipe_id)bItem.rezept=String(it.recipe_id);
+   if(it.note)bItem.notiz=String(it.note);
+   d.bestand.push(bItem);
+  }else if(it.item_kind==="pack"||(it.ean&&!it.code)){
+   var batches=Array.isArray(it.batches)?it.batches.map(function(b){
+    var o={id:String(b.id||rid()),anzahl:Number(b.anzahl!=null?b.anzahl:b.quantity)||0,eingelagert_am:String(b.eingelagert_am||b.stored_at||it.stored_at||isoDay())};
+    var m=b.mhd||b.best_before;if(m)o.mhd=String(m);
+    return o;
+   }).filter(function(b){return b.anzahl>0}):[];
+   var q2=Number(it.quantity)||0;
+   if(!batches.length&&q2>0){
+    var fb={id:rid(),anzahl:q2,eingelagert_am:String(it.stored_at||isoDay())};
+    if(it.best_before)fb.mhd=String(it.best_before);
+    batches.push(fb);
+   }
+   if(!batches.length)return;
+   var pk={
+    id:String(it.id||("pack-"+(it.ean||rid()))),
+    ean:String(it.ean||it.id||("x"+rid())),
+    name:String(it.name),
+    kategorie:String(it.category||"Gemüse/Beilagen"),
+    anzahl:q2,
+    eingelagert_am:String(it.stored_at||isoDay()),
+    chargen:batches
+   };
+   if(it.unit==="g")pk.einheit="g";
+   if(it.location&&it.location!=="kt"&&ORTE[it.location])pk.ort=it.location;
+   if(it.best_before)pk.mhd=String(it.best_before);
+   if(it.note)pk.notiz=String(it.note);
+   packAktualisieren(pk);
+   if(pk.anzahl>0)d.packungen.push(pk);
+  }
+ });
+ sortB(d);
+ if(exp.ean_namen&&typeof exp.ean_namen==="object"){
+  Object.keys(exp.ean_namen).forEach(function(k){
+   var v=exp.ean_namen[k];
+   if(!v||!v.name)return;
+   var entry={name:String(v.name),kategorie:String(v.kategorie||"Gemüse/Beilagen")};
+   if(v.ort&&ORTE[v.ort])entry.ort=v.ort;
+   if(v.einheit==="g")entry.einheit="g";
+   if(v.notiz)entry.notiz=String(v.notiz);
+   d.ean_namen[k]=entry;
+  });
+ }
+ var evs=Array.isArray(exp.events)?exp.events.slice():[];
+ evs.sort(function(a,b){var ta=String(a.occurred_at||""),tb=String(b.occurred_at||"");return ta<tb?-1:ta>tb?1:0});
+ d.verlauf=evs.map(function(ev){
+  var o={
+   zeit:String(ev.occurred_at||""),
+   code:String(ev.item_code||(ev.item_ean?"Packung":"")),
+   aktion:HUB_AKTION_MAP[ev.event_type]||String(ev.event_type||"angepasst"),
+   name:String(ev.item_name||""),
+   geraet:String(ev.device||"")
+  };
+  if(ev.item_ean)o.ean=String(ev.item_ean);
+  if(ev.delta_qty!=null&&Number(ev.delta_qty)!==0)o.portionen=Math.abs(Number(ev.delta_qty));
+  if(ev.remaining_qty!=null)o.rest=Number(ev.remaining_qty);
+  if(ev.note)o.text=String(ev.note);
+  return o;
+ }).slice(-300);
+ return d;
 }
 
-/* ---------- Synchronisierung über die GitHub-Contents-API (Branch "daten") ---------- */
-var getKey=function(){return lsGet(LS.key)}, getToken=function(){return lsGet(LS.token)};
-var syncing=false,syncAgain=false,syncState=base.sha?"alt":"",lastSync=null,syncTimer=null;
-function hdr(){var h={"Accept":"application/vnd.github+json"},t=getToken();if(t)h.Authorization="Bearer "+t;return h}
-async function getRemote(){
- var r;try{r=await fetch(API+"?ref="+BRANCH,{headers:hdr(),cache:"no-store"})}catch(e){throw{kind:"offline"}}
- if(r.status===404)return{sha:null,enc:null};
+function buildHubImportPayload(baseData,ops){
+ var d=clone(norm(baseData));
+ var existingVerlauf=d.verlauf.slice();
+ d.verlauf=[];
+ var konf=[];
+ ops.forEach(function(op){applyOp(d,op,konf)});
+ var newEvents=d.verlauf.map(function(ev){
+  var ak=HUB_SEND_AKTION[String(ev.aktion||"").toLowerCase()]||"korrektur";
+  var txt=ev.text||"";
+  if(ev.aktion==="aufgebraucht"&&!txt)txt="aufgebraucht";
+  var out={zeit:ev.zeit||nowIso(),code:ev.code||null,aktion:ak,name:ev.name||"",geraet:ev.geraet||geraet,text:txt};
+  if(ev.ean)out.ean=ev.ean;
+  if(ev.portionen!=null)out.portionen=ev.portionen;
+  if(ev.anzahl!=null&&out.portionen==null)out.anzahl=ev.anzahl;
+  if(ev.rest!=null)out.rest=ev.rest;
+  return out;
+ });
+ d.aktualisiert=nowIso();
+ var fullData=clone(d);
+ fullData.verlauf=existingVerlauf.concat(d.verlauf).slice(-300);
+ return{
+  payload:{mode:"replace",bestand:d.bestand||[],packungen:d.packungen||[],ean_namen:d.ean_namen||{},verlauf:newEvents},
+  fullData:fullData,
+  konf:konf
+ };
+}
+
+var syncing=false,syncAgain=false,syncState=base.syncedAt?"alt":"",lastSync=base.syncedAt?new Date(base.syncedAt):null,syncTimer=null;
+function hubHdr(extra){
+ var h={"Accept":"application/json"},t=getToken();
+ if(t)h.Authorization="Bearer "+t;
+ if(extra)for(var k in extra)h[k]=extra[k];
+ return h;
+}
+async function hubExportFetch(urlOverride,tokOverride){
+ var u=normHubUrl(urlOverride||getHubUrl())+"/api/v1/tiefkuehl/export";
+ var t=tokOverride!=null?String(tokOverride).trim():getToken();
+ var r;
+ try{r=await fetch(u,{headers:{"Accept":"application/json","Authorization":"Bearer "+t},cache:"no-store"})}
+ catch(e){throw{kind:"offline"}}
  if(r.status===401)throw{kind:"token"};
+ if(r.status===403)throw{kind:"recht"};
  if(!r.ok)throw{kind:"server",status:r.status};
- var j=await r.json();return{sha:j.sha,enc:JSON.parse(atob(String(j.content).replace(/\s/g,"")))};
+ return await r.json();
 }
-async function putRemote(env,sha){
- var body={message:"Bestand aktualisiert",content:btoa(JSON.stringify(env)),branch:BRANCH};if(sha)body.sha=sha;
- var h=hdr();h["Content-Type"]="application/json";
- try{return await fetch(API,{method:"PUT",headers:h,body:JSON.stringify(body),cache:"no-store"})}catch(e){throw{kind:"offline"}}
+async function hubImportPush(payload,idemKey){
+ var u=getHubUrl()+"/api/v1/tiefkuehl/import";
+ var r;
+ try{r=await fetch(u,{method:"POST",headers:hubHdr({"Content-Type":"application/json","Idempotency-Key":idemKey}),body:JSON.stringify(payload),cache:"no-store"})}
+ catch(e){throw{kind:"offline"}}
+ if(r.status===401)throw{kind:"token"};
+ if(r.status===403)throw{kind:"recht"};
+ if(!r.ok)throw{kind:"server",status:r.status};
+ return await r.json();
 }
+async function testHubConnection(urlRaw,tokRaw){
+ var u=normHubUrl(urlRaw||getHubUrl());
+ var t=String(tokRaw!=null&&tokRaw!==""?tokRaw:getToken()).trim();
+ if(!t)return{ok:false,msg:"Bitte zuerst einen Daten-Hub-Token eingeben."};
+ var r;
+ try{r=await fetch(u+"/api/v1/summary/tiefkuehl",{headers:{"Accept":"application/json","Authorization":"Bearer "+t},cache:"no-store"})}
+ catch(e){return{ok:false,msg:"Keine Verbindung zum Daten-Hub ("+u+"). Bitte URL und Internetverbindung prüfen."}}
+ if(r.status===401)return{ok:false,msg:"Token ungültig oder abgelaufen (Fehler 401)."};
+ if(r.status===403)return{ok:false,msg:"Token hat keine Berechtigung für Tiefkühl-Daten (Fehler 403)."};
+ if(!r.ok)return{ok:false,msg:"Daten-Hub antwortet mit Fehler "+r.status+"."};
+ var j=await r.json();
+ var n=j.total_items!=null?j.total_items:0;
+ var bl=j.by_location||{};
+ return{ok:true,data:j,msg:"Verbindung erfolgreich – "+n+(n===1?" Artikel":" Artikel")+" im Hub (Kühltruhe: "+(bl.kt||0)+", Kühlschrank: "+(bl.ks||0)+", Vorräte: "+(bl.vr||0)+")."};
+}
+
 function scheduleSync(ms){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms==null?400:ms)}
 async function sync(){
  if(syncing){syncAgain=true;return}
- var pw=getKey();if(!pw||!window.crypto||!crypto.subtle)return;
+ if(!getToken()){syncState="notoken";render();return}
  syncing=true;renderSub();
- var fertig=false;
  try{
-  for(var versuch=0;versuch<6&&!fertig;versuch++){
-   var r=await getRemote(),data;
-   if(r.enc){try{data=norm(await decryptEnv(r.enc,pw))}catch(e){throw{kind:"schluessel"}}}else data=leer();
-   var senden=queue.slice();
-   if(!senden.length||!getToken()){base={sha:r.sha,salt:r.enc?r.enc.salt:null,data:data};saveBase();fertig=true;break}
-   var konf=[],d=clone(data);senden.forEach(function(op){applyOp(d,op,konf)});d.aktualisiert=nowIso();
-   var env=await encryptEnv(d,pw,r.enc?r.enc.salt:null);
-   var p=await putRemote(env,r.sha);
-   if(p.status===409||p.status===422)continue; /* anderes Gerät war schneller: neu laden und eigene Änderungen erneut anwenden */
-   if(!p.ok)throw{kind:p.status===401?"token":(p.status===403||p.status===404)?"recht":"server",status:p.status};
-   var pj=await p.json();base={sha:pj.content.sha,salt:env.salt,data:d};saveBase();
-   var ids={};senden.forEach(function(o){ids[o.id]=1});queue=queue.filter(function(o){return!ids[o.id]});saveQ();
-   if(konf.length){hinweise=konf.concat(hinweise).slice(0,30);lsSet(LS.hinweise,JSON.stringify(hinweise));showUndo(konf.length===1?konf[0].text:konf.length+" Konflikte – siehe Einstellungen",null,9000)}
-   if(!queue.length)fertig=true;
+  if(outbox){
+   /* Ausstehenden Outbox-Stapel mit demselben Idempotency-Key erneut senden */
+   try{
+    await hubImportPush(outbox.payload,outbox.key);
+    base={syncedAt:nowIso(),data:norm(outbox.fullData)};saveBase();
+    var obIds={};(outbox.opIds||[]).forEach(function(id){obIds[id]=1});
+    queue=queue.filter(function(o){return!obIds[o.id]});saveQ();
+    if(outbox.konf&&outbox.konf.length){hinweise=outbox.konf.concat(hinweise).slice(0,30);lsSet(LS.hinweise,JSON.stringify(hinweise));showUndo(outbox.konf.length===1?outbox.konf[0].text:outbox.konf.length+" Konflikte – siehe Einstellungen",null,9000)}
+    outbox=null;saveOutbox();
+   }catch(e){
+    if(e&&(e.kind==="token"||e.kind==="recht"||e.kind==="server")){outbox=null;saveOutbox()}
+    throw e;
+   }
   }
-  syncState=fertig?"ok":"konflikt";if(fertig)lastSync=new Date();
+  var exp=await hubExportFetch();
+  var remoteData=mapHubExport(exp);
+  var senden=queue.slice();
+  if(!senden.length){
+   base={syncedAt:nowIso(),data:remoteData};saveBase();
+  }else{
+   var built=buildHubImportPayload(remoteData,senden);
+   var batch={key:"tk-"+rid()+"-"+Date.now(),opIds:senden.map(function(o){return o.id}),payload:built.payload,fullData:built.fullData,konf:built.konf};
+   outbox=batch;saveOutbox();
+   try{
+    await hubImportPush(batch.payload,batch.key);
+   }catch(e){
+    if(e&&(e.kind==="token"||e.kind==="recht"||e.kind==="server")){outbox=null;saveOutbox()}
+    throw e;
+   }
+   base={syncedAt:nowIso(),data:norm(batch.fullData)};saveBase();
+   var ids={};batch.opIds.forEach(function(id){ids[id]=1});
+   queue=queue.filter(function(o){return!ids[o.id]});saveQ();
+   outbox=null;saveOutbox();
+   if(batch.konf.length){hinweise=batch.konf.concat(hinweise).slice(0,30);lsSet(LS.hinweise,JSON.stringify(hinweise));showUndo(batch.konf.length===1?batch.konf[0].text:batch.konf.length+" Konflikte – siehe Einstellungen",null,9000)}
+   if(queue.length)syncAgain=true;
+  }
+  syncState="ok";lastSync=new Date();
  }catch(e){syncState=e&&e.kind?e.kind:"offline"}
  syncing=false;recompute();render();
- if(syncAgain){syncAgain=false;scheduleSync(200)}
+ if(syncAgain){syncAgain=false;scheduleSync(250)}
 }
 
 /* ---------- Anzeige ---------- */
@@ -297,20 +456,19 @@ var ansicht=lsGet(LS.ansicht)||"kat";
 var ORTE={kt:"Kühltruhe",ks:"Kühlschrank",vr:"Vorräte"},ORT_ORDER=["kt","ks","vr"];
 var orteAn=(function(){try{var a=JSON.parse(lsGet(LS.orte));if(Array.isArray(a))return a.filter(function(o){return ORT_ORDER.indexOf(o)>=0})}catch(e){}return ORT_ORDER.slice()})();
 function statusText(){
- var n=queue.length,w=n===1?"1 Änderung":n+" Änderungen",hm=function(d){return pad(d.getHours())+":"+pad(d.getMinutes())};
- if(!getKey())return["Schlüssel fehlt – bitte in den Einstellungen einlesen","bad"];
- if(syncing)return["Synchronisiere …",""];
- if(syncState==="schluessel")return["Der Schlüssel passt nicht zum Bestand","bad"];
- if(syncState==="token")return["Token ungültig oder abgelaufen – "+(n?w+" warten":"bitte prüfen"),"bad"];
- if(syncState==="recht")return["Token darf nicht schreiben – "+(n?w+" warten":"bitte prüfen"),"bad"];
- if(n&&!getToken())return[w+" nur auf diesem Gerät – Token fehlt","warn"];
- if(syncState==="offline")return[n?"Offline – "+w+" warten auf Netz":"Offline – letzter bekannter Stand","warn"];
- if(syncState==="server"||syncState==="konflikt")return["GitHub antwortet nicht wie erwartet – "+(n?w+" warten":"versuche es später"),"warn"];
- if(n)return[w+" warten …","warn"];
- if(lastSync)return["Synchronisiert "+hm(lastSync)+(getToken()?"":" (nur lesen)"),""];
- return["Letzter Stand vom Gerät",""];
+ var n=queue.length,w=n===1?"1 ausstehend":n+" ausstehend",hm=function(d){return pad(d.getHours())+":"+pad(d.getMinutes())};
+ if(!getToken())return["Token einrichten","bad"];
+ if(syncing)return["Synchronisiert …","sync"];
+ if(syncState==="token")return["Token ungültig (401)","bad"];
+ if(syncState==="recht")return["Keine Berechtigung (403)","bad"];
+ if(syncState==="offline")return[n?"Offline – "+w:"Offline – letzter Stand","warn"];
+ if(syncState==="server")return[n?"Hub nicht erreichbar – "+w:"Hub nicht erreichbar","warn"];
+ if(n)return["Synchronisiert … ("+w+")","warn"];
+ if(syncState==="ok"&&lastSync)return["Hub verbunden · "+hm(lastSync),""];
+ if(lastSync)return["Letzter Stand · "+hm(lastSync),"idle"];
+ return["Bereit zum Verbinden","idle"];
 }
-function renderSub(){var s=statusText(),el=$("#sub");el.textContent=s[0];el.className="sub "+s[1]}
+function renderSub(){var s=statusText(),el=$("#sub"),tx=$("#subTxt");if(tx)tx.textContent=s[0];else el.textContent=s[0];el.className="sub"+(s[1]?" "+s[1]:"")}
 function rowHtml(it){
  var f=faellig(it);
  return '<div class="row" data-code="'+esc(it.code)+'">'+badge(it.code)+'<div class="info"><b>'+esc(it.name)+"</b><span>"+esc(mengeText(it))+"</span><small>eingefroren "+alter(it.eingefroren_am)+" · bis "+dmy(it.verbrauchen_bis,false)+"</small></div>"+(f==="ueber"?'<span class="tag ueber">überfällig</span>':f==="bald"?'<span class="tag bald">bald</span>':"")+"</div>";
@@ -596,7 +754,7 @@ async function offName(ean){
 async function handleEan(roh){
  var ean=normEan(roh);
  if(!eanGueltig(ean)){showUndo("„"+String(roh).trim()+"“ ist kein gültiger Strichcode (Prüfziffer stimmt nicht).",null,4000);return}
- if(!getKey()){openSet("Bitte zuerst den Schlüssel einlesen.",true);return}
+ if(!getToken()){openSet("Bitte zuerst den Daten-Hub-Token einrichten.",true);return}
  var p=packAt(ean);
  if(p){openPack(ean);return}
  var bek=eanBekannt(ean);
@@ -904,14 +1062,14 @@ function loadZxing(){return window.ZXing?Promise.resolve():new Promise(function(
 function loadJsQR(){return window.jsQR?Promise.resolve():new Promise(function(res,rej){var sc=document.createElement("script");sc.src="jsQR.js";sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
 async function startScan(mode){
  scanMode=mode;stopScan();
- $("#scanTitle").textContent=mode==="key"?"Schlüssel scannen":"Code scannen";$("#scanPick").style.display=mode==="key"?"none":"";
+ $("#scanTitle").textContent="Code scannen";$("#scanPick").style.display="";
  openSheet("#scanSheet");scanMsg("Kamera wird gestartet …");
  try{await loadJsQR();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false})}
  catch(e){scanMsg("Die Kamera ist nicht verfügbar oder nicht erlaubt. Erlaube den Kamerazugriff oder wähle den Code von Hand.",true);return}
  var v=$("#qrVideo");v.srcObject=stream;v.style.display="block";try{await v.play()}catch(e){}
- $("#eanZeile").style.display=mode==="key"?"none":"flex";$("#eanFeld").value="";
- scanMsg(mode==="key"?"Halte die Kamera auf den Schlüssel-QR-Code …":"Halte die Kamera auf den Aufkleber oder den Strichcode der Packung …");
- if(mode!=="key")loadZxing().catch(function(){});
+ $("#eanZeile").style.display="flex";$("#eanFeld").value="";
+ scanMsg("Halte die Kamera auf den Aufkleber oder den Strichcode der Packung …");
+ loadZxing().catch(function(){});
  var bcLeser=null,bcLetzter="",bcTreffer=0,bcTick=0;
  var c=$("#qrCanvas"),ctx=c.getContext("2d",{willReadFrequently:true});
  scanTimer=setInterval(function(){
@@ -920,12 +1078,11 @@ async function startScan(mode){
   ctx.drawImage(v,0,0,c.width,c.height);var img=ctx.getImageData(0,0,c.width,c.height);
   var q=window.jsQR(img.data,c.width,c.height,{inversionAttempts:"dontInvert"});
   if(q&&q.data){
-   if(scanMode==="key"){stopScan();closeSheet("#scanSheet");setKey(q.data);return}
    var code=parseCode(q.data);
    if(code){stopScan();closeSheet("#scanSheet");openCode(code)}else scanMsg("Das ist kein Tiefkühl-Aufkleber.",true);
    return;
   }
-  if(scanMode==="key"||!window.ZXing)return;
+  if(!window.ZXing)return;
   bcTick++;
   var txt=null;
   try{
@@ -960,69 +1117,95 @@ function openPick(){
  $("#pickBody").onclick=function(e){var t=e.target.closest("button[data-c]");if(!t)return;closeSheet("#pickSheet");openCode(t.dataset.c)};
 }
 
-/* ---------- Einstellungen: Schlüssel, Token, Sync, Hinweise, Verlauf ---------- */
+/* ---------- Einstellungen: Daten-Hub, Token, Verbindungstest, Sync, Hinweise, Verlauf ---------- */
 var setMsg="",setBad=false;
 function renderSet(){
- var k=!!getKey(),t=!!getToken(),s=statusText();
+ var t=!!getToken(),u=getHubUrl(),s=statusText();
  var h="<h2>Einstellungen</h2>"+(setMsg?'<div class="msg '+(setBad?"bad":"ok")+'">'+esc(setMsg)+"</div>":"");
- h+='<h3>Schlüssel</h3><div class="meta">'+(k?"Ein Schlüssel ist auf diesem Gerät gespeichert.":"Der Bestand ist verschlüsselt. Scanne den Schlüssel-QR-Code oder tippe den Schlüssel ein.")+"</div>";
- h+='<button class="btn2" id="sKeyScan">Schlüssel per QR-Code einlesen</button><div class="two" style="margin-bottom:8px"><input class="txt" id="sZeile" type="text" style="margin:0" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" placeholder="oder Schlüssel eintippen"><button class="btn2" id="sKeyOk" style="flex:none;width:70px;margin:0;height:48px">OK</button></div>';
- if(k)h+='<button class="btn3" id="sKeyDel">Schlüssel von diesem Gerät entfernen</button>';
- h+='<h3>GitHub-Token (zum Speichern)</h3><div class="meta">'+(t?"Ein Token ist gespeichert. Änderungen werden ins Repo geschrieben.":"Ohne Token kann die App den Bestand nur lesen. Änderungen bleiben dann auf diesem Gerät, bis ein Token hinterlegt ist.")+"</div>";
- h+='<textarea class="txt mask" id="ghZugang" rows="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" placeholder="github_pat_…"></textarea><div class="rowbtn"><button class="btn3" id="ghPaste">Aus Zwischenablage einfügen</button><button class="btn3" id="ghShow">Anzeigen</button></div><button class="btn2" id="sTokOk">Token speichern und prüfen</button>';
- if(t)h+='<button class="btn3" id="sTokDel">Token entfernen</button>';
- h+='<h3>Synchronisierung</h3><div class="line">'+esc(s[0])+"<br><i>Wartende Änderungen: "+queue.length+"</i></div><button class=\"btn3\" id=\"sSync\">Jetzt synchronisieren</button>";
- if(hinweise.length){h+="<h3>Hinweise</h3>"+hinweise.map(function(x){return'<div class="line">'+esc(x.text)+"<br><i>"+esc(String(x.zeit).replace("T"," ").slice(0,16))+"</i></div>"}).join("")+'<button class="btn3" id="sHinw">Hinweise löschen</button>'}
+ h+='<h3>Daten-Hub</h3><div class="meta">'+(t?"Mit deinem Synology Daten-Hub verbunden. Der Token bleibt nur lokal auf diesem Gerät.":"Gib deinen Daten-Hub-Token ein, um den Bestand direkt mit deinem Synology NAS zu synchronisieren.")+"</div>";
+ h+='<label style="display:block;font-size:13px;color:#6c6c70;margin:0 2px 4px">Hub-Adresse (URL)</label>';
+ h+='<input class="txt" id="hubUrl" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="'+esc(u)+'" placeholder="'+DEFAULT_HUB_URL+'">';
+ h+='<label style="display:block;font-size:13px;color:#6c6c70;margin:4px 2px 4px">Daten-Hub-Token'+(t?' <span style="color:#248a3d">(gespeichert)</span>':'')+'</label>';
+ h+='<input class="txt" id="hubTok" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" placeholder="'+(t?"Neuen Token einfügen (leer lassen = behalten)":"hub_…")+'">';
+ h+='<div class="rowbtn"><button type="button" class="btn3" id="hubPaste">Aus Zwischenablage einfügen</button><button type="button" class="btn3" id="hubShow">Anzeigen</button></div>';
+ h+='<div class="hub-actions"><button type="button" class="btn2" id="hubSave">Speichern &amp; synchronisieren</button><button type="button" class="btn3" id="hubTest">Verbindung testen</button>';
+ if(t)h+='<button type="button" class="btn3" id="hubDel">Token entfernen</button>';
+ h+='</div>';
+ h+='<h3>Synchronisierung</h3><div class="line">'+esc(s[0])+"<br><i>Wartende Änderungen: "+queue.length+'</i></div><button type="button" class="btn3" id="sSync">Jetzt synchronisieren</button>';
+ if(hinweise.length){h+="<h3>Hinweise</h3>"+hinweise.map(function(x){return'<div class="line">'+esc(x.text)+"<br><i>"+esc(String(x.zeit).replace("T"," ").slice(0,16))+"</i></div>"}).join("")+'<button type="button" class="btn3" id="sHinw">Hinweise löschen</button>'}
  var v=view.verlauf.slice(-15).reverse();
  if(v.length)h+="<h3>Zuletzt</h3>"+v.map(function(x){return'<div class="line"><b>'+esc(x.code)+"</b> "+esc(x.aktion)+(x.name?" · "+esc(x.name):"")+(x.portionen!=null?" · "+x.portionen+(x.rest!=null?" (Rest "+x.rest+")":""):"")+(x.text&&x.aktion!=="konflikt"?" · "+esc(x.text):"")+"<br><i>"+esc(String(x.zeit).replace("T"," ").slice(0,16))+" · "+esc(x.geraet||"")+"</i></div>"}).join("");
- h+='<div class="meta" style="margin-top:12px;text-align:center">Version '+VERSION+'</div><button class="btn3" data-close>Schließen</button>';
+ h+='<div class="meta" style="margin-top:12px;text-align:center">Version '+VERSION+'</div><button type="button" class="btn3" data-close>Schließen</button>';
  $("#setBody").innerHTML=h;
  var on=function(id,f){var el=$(id);if(el)el.addEventListener("click",f)};
- on("#sKeyScan",function(){closeSheet("#setSheet");startScan("key")});
- on("#sKeyOk",function(){setKey($("#sZeile").value)});
- on("#sKeyDel",function(){if(!confirm("Schlüssel von diesem Gerät entfernen? Der Bestand ist dann hier nicht mehr lesbar, bis du ihn wieder einliest."))return;lsSet(LS.key,null);lsSet(LS.base,null);base={sha:null,salt:null,data:leer()};recompute();render();setMsg="Schlüssel entfernt.";setBad=false;renderSet()});
- on("#sTokOk",function(){setToken($("#ghZugang").value)});
- on("#ghPaste",async function(){var f=$("#ghZugang");try{var t=await navigator.clipboard.readText();if(t&&t.trim()){f.value=t.trim();setMsg="Eingefügt – jetzt auf „Token speichern und prüfen“ tippen.";setBad=false}else{setMsg="Die Zwischenablage ist leer.";setBad=true}}catch(e){setMsg="Einfügen nicht möglich. Halte den Finger im Feld gedrückt und wähle „Einsetzen“.";setBad=true}var keep=f.value;renderSet();$("#ghZugang").value=keep});
- on("#ghShow",function(){var f=$("#ghZugang"),m=f.classList.toggle("mask");$("#ghShow").textContent=m?"Anzeigen":"Verbergen"});
- on("#sTokDel",function(){if(!confirm("Token entfernen? Die App kann danach nur noch lesen."))return;lsSet(LS.token,null);setMsg="Token entfernt.";setBad=false;render();renderSet()});
+ on("#hubPaste",async function(){
+  var f=$("#hubTok"),uVal=$("#hubUrl").value;
+  try{
+   var txt=await navigator.clipboard.readText();
+   if(txt&&txt.trim()){f.value=txt.trim();setMsg="Token eingefügt – jetzt auf „Verbindung testen“ oder „Speichern & synchronisieren“ tippen.";setBad=false}
+   else{setMsg="Die Zwischenablage ist leer.";setBad=true}
+  }catch(e){setMsg="Einfügen nicht möglich. Halte den Finger im Token-Feld gedrückt und wähle „Einsetzen“.";setBad=true}
+  var keep=f.value;renderSet();$("#hubUrl").value=uVal;$("#hubTok").value=keep;
+ });
+ on("#hubShow",function(){
+  var f=$("#hubTok");
+  if(f.type==="password"){f.type="text";$("#hubShow").textContent="Verbergen"}
+  else{f.type="password";$("#hubShow").textContent="Anzeigen"}
+ });
+ on("#hubTest",async function(){
+  var uVal=normHubUrl($("#hubUrl").value),tVal=$("#hubTok").value.trim();
+  setMsg="Prüfe Verbindung zum Daten-Hub …";setBad=false;renderSet();$("#hubUrl").value=uVal;$("#hubTok").value=tVal;
+  var res=await testHubConnection(uVal,tVal);
+  setMsg=res.msg;setBad=!res.ok;renderSet();$("#hubUrl").value=uVal;$("#hubTok").value=tVal;
+ });
+ on("#hubSave",async function(){
+  var uVal=normHubUrl($("#hubUrl").value),tVal=$("#hubTok").value.trim();
+  var effectiveTok=tVal||getToken();
+  if(!effectiveTok){openSet("Bitte zuerst einen Daten-Hub-Token einfügen.",true);return}
+  setMsg="Prüfe Verbindung und synchronisiere …";setBad=false;renderSet();$("#hubUrl").value=uVal;$("#hubTok").value=tVal;
+  var res=await testHubConnection(uVal,effectiveTok);
+  if(!res.ok){setMsg=res.msg;setBad=true;renderSet();$("#hubUrl").value=uVal;$("#hubTok").value=tVal;return}
+  lsSet(LS.hubUrl,uVal);lsSet(LS.token,effectiveTok);syncState="";
+  await sync();
+  if(syncState==="ok")openSet("Gespeichert & synchronisiert – "+res.msg);
+  else if(syncState==="recht")openSet("Verbindung ok, aber Token darf nicht schreiben (Fehler 403).",true);
+  else openSet("Gespeichert. "+statusText()[0],syncState!=="ok");
+ });
+ on("#hubDel",function(){
+  if(!confirm("Daten-Hub-Token von diesem Gerät entfernen?"))return;
+  lsSet(LS.token,null);outbox=null;saveOutbox();syncState="notoken";render();
+  setMsg="Token entfernt.";setBad=false;renderSet();
+ });
  on("#sSync",async function(){setMsg="";await sync();renderSet()});
  on("#sHinw",function(){hinweise=[];lsSet(LS.hinweise,null);renderSet()});
 }
 function openSet(m,bad){setMsg=m||"";setBad=!!bad;renderSet();openSheet("#setSheet")}
 $("#setBtn").addEventListener("click",function(){openSet()});
-async function setKey(raw){
- var pw=String(raw||"").replace(/\s+/g,"");
- if(!pw){openSet("Bitte einen Schlüssel einlesen oder eintippen.",true);return}
- if(!window.crypto||!crypto.subtle){openSet("Dieser Browser kann nicht entschlüsseln (nur über https möglich).",true);return}
- openSet("Prüfe den Schlüssel …");
- var r;try{r=await getRemote()}catch(e){openSet("Der Bestand konnte nicht geladen werden. Bitte Internetverbindung prüfen und erneut versuchen.",true);return}
- if(r.enc){try{await decryptEnv(r.enc,pw)}catch(e){openSet("Dieser Schlüssel passt nicht zum Bestand. Bitte den richtigen QR-Code scannen.",true);return}}
- lsSet(LS.key,pw);syncState="";await sync();openSet("Schlüssel gespeichert – der Bestand ist entschlüsselt.");
-}
-async function setToken(raw){
- var t=String(raw||"").trim();if(!t){openSet("Bitte den Token einfügen.",true);return}
- openSet("Prüfe den Token …");
- try{var r=await fetch("https://api.github.com/repos/"+REPO,{headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+t},cache:"no-store"});
-  if(r.status===401){openSet("GitHub kennt diesen Token nicht (abgelaufen oder falsch kopiert).",true);return}
-  if(!r.ok){openSet("Der Token hat keinen Zugriff auf das Repo „tiefkuehl“ (Fehler "+r.status+").",true);return}
- }catch(e){openSet("Keine Verbindung zu GitHub. Bitte später erneut versuchen.",true);return}
- lsSet(LS.token,t);syncState="";await sync();
- if(syncState==="recht")openSet("Token gespeichert, aber er darf nicht schreiben. Bitte bei „Contents“ die Berechtigung „Read and write“ setzen.",true);
- else openSet("Token gespeichert"+(syncState==="ok"?" – Synchronisierung klappt.":"."));
-}
+$("#sub").addEventListener("click",function(){
+ if(!getToken()||syncState==="token"||syncState==="recht")openSet();
+ else sync();
+});
+
+/* ---------- Pull-to-Refresh (am Seitenanfang nach unten ziehen) ---------- */
+(function(){
+ var startY=0,pulling=false,ptr=$("#ptr");
+ window.addEventListener("touchstart",function(e){if(window.scrollY<=0&&e.touches.length===1&&!document.querySelector(".sheet.open")){startY=e.touches[0].clientY;pulling=true}else pulling=false},{passive:true});
+ window.addEventListener("touchmove",function(e){if(!pulling)return;var dy=e.touches[0].clientY-startY;if(dy>65)ptr.classList.add("on");else ptr.classList.remove("on")},{passive:true});
+ window.addEventListener("touchend",function(){if(!pulling)return;pulling=false;if(ptr.classList.contains("on")){sync();setTimeout(function(){ptr.classList.remove("on")},900)}},{passive:true});
+})();
 
 /* ---------- Aufruf über Aufkleber-Link (#H-03) ---------- */
-function handleHash(){var c=parseCode(location.hash);if(!c)return;history.replaceState(null,"",location.pathname+location.search);if(getKey())openCode(c);else openSet("Bitte zuerst den Schlüssel einlesen. Danach den Aufkleber erneut scannen.",true)}
+function handleHash(){var c=parseCode(location.hash);if(!c)return;history.replaceState(null,"",location.pathname+location.search);if(getToken())openCode(c);else openSet("Bitte zuerst den Daten-Hub-Token einrichten. Danach den Aufkleber erneut scannen.",true)}
 window.addEventListener("hashchange",handleHash);
 window.addEventListener("online",function(){scheduleSync(100)});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")scheduleSync(100)});
 setInterval(function(){if(document.visibilityState==="visible"&&getToken()&&!syncing)sync()},60000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
-window.__tk={get orteAn(){return orteAn},ortOf:ortOf,mhdAusText:mhdAusText,mhdOcrLesen:mhdOcrLesen,mhdRahmenBild:mhdRahmenBild,get view(){return view},handleEan:handleEan,openPack:openPack,normEan:normEan,eanGueltig:eanGueltig,kurzDatum:kurzDatum,packFaelligDatum:packFaelligDatum,get queue(){return queue},get base(){return base},sync:sync,openCode:openCode,openEin:openEin,encryptEnv:encryptEnv,decryptEnv:decryptEnv,applyOp:applyOp,get syncState(){return syncState}};
+window.__tk={get orteAn(){return orteAn},ortOf:ortOf,mhdAusText:mhdAusText,mhdOcrLesen:mhdOcrLesen,mhdRahmenBild:mhdRahmenBild,get view(){return view},handleEan:handleEan,openPack:openPack,normEan:normEan,eanGueltig:eanGueltig,kurzDatum:kurzDatum,packFaelligDatum:packFaelligDatum,get queue(){return queue},get base(){return base},sync:sync,openCode:openCode,openEin:openEin,applyOp:applyOp,mapHubExport:mapHubExport,buildHubImportPayload:buildHubImportPayload,testHubConnection:testHubConnection,get syncState(){return syncState}};
 
 /* ---------- Start ---------- */
 recompute();render();
-if(!getKey())openSet();
+if(!getToken())openSet();
 handleHash();
 sync();
 </script>
