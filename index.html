@@ -64,6 +64,7 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 .btn2{display:block;width:100%;background:#0a66d6;color:#fff;border:0;border-radius:14px;height:50px;font-size:17px;font-weight:600;font-family:inherit;margin-bottom:8px}
 .btn3{display:block;width:100%;background:#e5e5ea;color:#000;border:0;border-radius:14px;height:48px;font-size:16px;font-family:inherit;margin-bottom:8px}
 .big{height:72px;font-size:22px;border-radius:20px;margin-bottom:10px}
+#packBody .chips+.btn.big{margin-top:10px} /* Abstand Lagerort-Buttons -> "1 Packung entnehmen" im Detail-Modal */
 .two{display:flex;gap:8px}.two>*{flex:1}
 .red{background:#ff3b30;color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
@@ -156,7 +157,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="8b6d834ea5";
+var VERSION="e2e676b24b";
 var DEFAULT_HUB_URL="https://hub.ruecker-cloud.de";
 var LS={hubUrl:"tk-hub-url",token:"tk-hub-token",base:"tk-base",queue:"tk-queue",outbox:"tk-outbox",hinweise:"tk-hinweise",ansicht:"tk-ansicht",orte:"tk-orte",undo:"tk-undo"};
 var KATS={
