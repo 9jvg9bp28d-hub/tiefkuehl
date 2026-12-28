@@ -65,6 +65,8 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 .btn3{display:block;width:100%;background:#e5e5ea;color:#000;border:0;border-radius:14px;height:48px;font-size:16px;font-family:inherit;margin-bottom:8px}
 .big{height:72px;font-size:22px;border-radius:20px;margin-bottom:10px}
 #packBody .chips+.btn.big{margin-top:10px} /* Abstand Lagerort-Buttons -> "1 Packung entnehmen" im Detail-Modal */
+#packBody .chips.katwahl+.btn.big,#codeBody .chips.katwahl+.btn.big{margin-top:14px} /* Abstand Kategorie-Auswahl -> Entnehmen-Button */
+.chips.katwahl{gap:8px}.chips.katwahl .chip{padding:0 11px}
 .two{display:flex;gap:8px}.two>*{flex:1}
 .red{background:#ff3b30;color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
@@ -157,7 +159,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="e2e676b24b";
+var VERSION="f79f62ad7e";
 var DEFAULT_HUB_URL="https://hub.ruecker-cloud.de";
 var LS={hubUrl:"tk-hub-url",token:"tk-hub-token",base:"tk-base",queue:"tk-queue",outbox:"tk-outbox",hinweise:"tk-hinweise",ansicht:"tk-ansicht",orte:"tk-orte",undo:"tk-undo"};
 var KATS={
@@ -193,6 +195,11 @@ function daysBetween(a,b){var pa=a.split("-").map(Number),pb=b.split("-").map(Nu
 function dmy(iso,short){var p=iso.split("-");return p[2]+"."+p[1]+"."+(short?"":p[0])}
 function alter(iso){var t=daysBetween(iso,isoDay());if(t<=0)return"heute";if(t===1)return"gestern";if(t<14)return"vor "+t+" Tagen";if(t<60)return"vor "+Math.round(t/7)+" Wochen";return"vor "+Math.round(t/30.4)+" Monaten"}
 function katOf(code){return String(code).charAt(0)}
+/* Nachträglich geänderte Kategorie steht im Feld "kategorie" und hat Vorrang; unbekannte/fehlende Werte (z. B. "Sonstiges") -> Kategorie aus dem Code-Präfix */
+function katKeyBekannt(n){for(var i=0;i<KAT_ORDER.length;i++)if(KATS[KAT_ORDER[i]].name===n)return KAT_ORDER[i];return null}
+function katKeyCode(it){return (it&&katKeyBekannt(it.kategorie))||katOf(it&&it.code)}
+function katNameCode(it){return KATS[katKeyCode(it)].name}
+function katWahlHtml(aktuell,attr){return '<div class="chips katwahl" role="group" aria-label="Kategorie">'+KAT_ORDER.map(function(k){var on=KATS[k].name===aktuell;return '<button type="button" class="chip'+(on?" on":"")+'" '+attr+'="'+k+'" aria-pressed="'+(on?"true":"false")+'"><i class="pk" style="background:'+KATS[k].farbe+'"></i>'+KATS[k].name+"</button>"}).join("")+"</div>"}
 function allCodes(k){var a=[];for(var i=1;i<=KATS[k].n;i++)a.push(k+"-"+pad(i));return a}
 function parseCode(s){var m=String(s||"").trim().match(/(?:#|^)\s*([FHTMSB])-?(\d{1,2})\s*$/i);if(!m)return null;return m[1].toUpperCase()+"-"+pad(parseInt(m[2],10))}
 function gramm(gr){var m=String(gr).match(/^(\d+(?:[.,]\d+)?)\s*(g|kg)$/i);if(!m)return null;var v=parseFloat(m[1].replace(",","."));return m[2].toLowerCase()==="kg"?v*1000:v}
@@ -234,6 +241,9 @@ function applyOp(d,op,konf){
   else kf(op.code+": Rückgängig nicht möglich – der Code ist inzwischen mit „"+it.name+"“ belegt.");
  }else if(op.typ==="entfernen"){
   if(it&&it.id===op.itemId){d.bestand.splice(i,1);log("rückgängig",{name:it.name,text:"Einlagern zurückgenommen"})}
+ }else if(op.typ==="kategorie"){ /* Kategorie nachträglich ändern, ohne neu einzulagern */
+  if(it&&(!op.itemId||it.id===op.itemId)){if(katKeyBekannt(op.kategorie)){var kv=katNameCode(it);it.kategorie=op.kategorie;log("kategorie",{name:it.name,text:kv+" → "+op.kategorie})}}
+  else kf(op.code+": Kategorie nicht geändert – der Code ist nicht mehr mit diesem Inhalt belegt.");
  }
 }
 function recompute(){view=clone(base.data);queue.forEach(function(op){applyOp(view,op,null)})}
@@ -492,7 +502,7 @@ function render(){
  else if(!b.length&&!pk2.length)h='<div class="empty">Noch nichts eingelagert.<br>Scanne einen Aufkleber oder Strichcode oder tippe auf „Einlagern“.</div>';
  else if(ansicht==="kat"){
   KAT_ORDER.forEach(function(k){
-   var its=b.filter(function(x){return katOf(x.code)===k}).sort(function(x,y){return x.eingefroren_am<y.eingefroren_am?-1:x.eingefroren_am>y.eingefroren_am?1:(x.code<y.code?-1:1)});
+   var its=b.filter(function(x){return katKeyCode(x)===k}).sort(function(x,y){return x.eingefroren_am<y.eingefroren_am?-1:x.eingefroren_am>y.eingefroren_am?1:(x.code<y.code?-1:1)});
    var pps=pk2.filter(function(x){return katKeyVonName(x.kategorie)===k}).sort(function(x,y){return x.name<y.name?-1:1});
    if(!its.length&&!pps.length)return;var p=0;its.forEach(function(x){p+=x.portionen_rest});var pz2=0;var gsum=0;pps.forEach(function(x){if(istG(x))gsum+=x.anzahl;else pz2+=x.anzahl});var pkz=pps.filter(function(x){return !istG(x)}).length,gz=pps.length-pkz;
    h+='<div class="card"><div class="kh"><i style="background:'+KATS[k].farbe+'"></i>'+KATS[k].name+" <span>"+(its.length?its.length+" Codes · "+p+" Portionen":"")+(its.length&&pps.length?" · ":"")+(pkz?pz2+(pz2===1?" Packung":" Packungen"):"")+(pkz&&gz?" · ":"")+(gz?fmtGramm(gsum):"")+"</span></div>"+its.map(rowHtml).join("")+pps.map(prowHtml).join("")+"</div>";
@@ -534,8 +544,9 @@ function renderCode(){
   h+='<button class="btn2" id="cNeu">Neu einlagern</button><button class="btn3" data-close>Schließen</button>';
  }else{
   var g=gramm(it.portionsgroesse);
-  h='<div class="hero">'+badge(it.code)+"<div><b>"+esc(it.name)+'</b><div class="meta" style="margin:2px 0 0">'+KATS[katOf(it.code)].name+(it.rezept?" · Rezept: "+esc(it.rezept):"")+"</div></div></div>";
+  h='<div class="hero">'+badge(it.code)+"<div><b>"+esc(it.name)+'</b><div class="meta" style="margin:2px 0 0">'+katNameCode(it)+(it.rezept?" · Rezept: "+esc(it.rezept):"")+"</div></div></div>";
   h+='<div class="rest"><b>noch '+esc(mengeText(it))+"</b><span>eingefroren am "+dmy(it.eingefroren_am)+" ("+alter(it.eingefroren_am)+") · verbrauchen bis "+dmy(it.verbrauchen_bis)+"</span>"+(faellig(it)==="ueber"?'<div class="tag ueber" style="display:inline-block;margin-top:6px">Verbrauchsdatum überschritten</div>':faellig(it)==="bald"?'<div class="tag bald" style="display:inline-block;margin-top:6px">bald verbrauchen</div>':"")+(it.notiz?'<div class="meta" style="margin:6px 0 0">'+esc(it.notiz)+"</div>":"")+"</div>";
+  h+='<h3>Kategorie</h3>'+katWahlHtml(katNameCode(it),"data-ckat");
   h+='<button class="btn big" id="c1">1 Portion entnehmen</button>';
   h+='<div class="korr"><span>Korrigieren:</span><button id="cKorr">+1 Portion</button></div>';
   h+='<div class="two"><button class="btn2" id="c2"'+(it.portionen_rest<2?" disabled":"")+'>2 Portionen</button><button class="btn2 red" id="cAll">Alles entnehmen</button></div>';
@@ -547,6 +558,7 @@ function renderCode(){
  on("#c1",function(){entnehmen(1)});on("#c2",function(){entnehmen(2)});on("#cAll",function(){entnehmen(Infinity)});
  on("#cKorr",function(){var it=itemAt(curCode);if(!it)return;doOp({typ:"zuruecklegen",code:it.code,itemId:it.id,n:1,snapshot:clone(it)});codeUndo={typ:"entnehmen",code:it.code,itemId:it.id,n:1};codeUndoText="Korrigiert: +1 Portion "+it.name;showUndo(codeUndoText+" · jetzt "+itemAt(curCode).portionen_rest,codeUndo);renderCode()});
  on("#cUndo",function(){doUndo(codeUndo);codeLeer=null;renderCode()});
+ Array.prototype.forEach.call(document.querySelectorAll("#codeBody [data-ckat]"),function(b){b.addEventListener("click",function(){var q=itemAt(curCode),k=b.dataset.ckat;if(!q||!KATS[k])return;var alt=katNameCode(q),neu=KATS[k].name;if(alt===neu)return;doOp({typ:"kategorie",code:q.code,itemId:q.id,kategorie:neu,alt:alt});codeUndo={typ:"kategorie",code:q.code,itemId:q.id,kategorie:alt,alt:neu};codeUndoText=q.name+": Kategorie jetzt "+neu;showUndo(codeUndoText,codeUndo);renderCode()})});
  on("#cNeu",function(){closeSheet("#codeSheet");openEin(curCode)});
 }
 function entnehmen(n){
@@ -671,7 +683,7 @@ function fmtGramm(g){return Math.round(g)+" g"}
 function rund50(g){return Math.max(50,Math.round(g/50)*50)}
 function merkeEan(d,ean,name,kat,ort){if(istOhne(ean))return;d.ean_namen=d.ean_namen||{};var e={name:name,kategorie:kat};if(ort&&ORTE[ort])e.ort=ort;else{var alt=d.ean_namen[ean];if(alt&&alt.ort)e.ort=alt.ort}d.ean_namen[ean]=e}
 
-var PACK_TYPEN=["pack_einlagern","pack_entnehmen","pack_zurueck","pack_zuruecknehmen","pack_ort","pack_korrektur"];
+var PACK_TYPEN=["pack_einlagern","pack_entnehmen","pack_zurueck","pack_zuruecknehmen","pack_ort","pack_korrektur","pack_kat"];
 function applyPackOp(d,op,konf){
  d.packungen=d.packungen||[];
  var log=function(a,x){var e={zeit:op.t,code:"Packung",ean:op.ean,aktion:a,geraet:op.geraet};for(var k in x)e[k]=x[k];d.verlauf.push(e);if(d.verlauf.length>300)d.verlauf=d.verlauf.slice(-300)};
@@ -722,6 +734,12 @@ function applyPackOp(d,op,konf){
   var vorher=ortOf(p);if(op.ort==="kt")delete p.ort;else p.ort=op.ort;
   var bk=eanBekanntD(d,op.ean);merkeEan(d,op.ean,bk&&bk.name||p.name,bk&&bk.kategorie||p.kategorie,op.ort);
   log("umgelagert",{name:p.name,text:ORTE[vorher]+" → "+ORTE[op.ort]});
+ }else if(op.typ==="pack_kat"){ /* Kategorie umhängen, ohne neu einzulagern */
+  if(!p){kf("Packung "+(op.name||op.ean)+": Kategorie nicht geändert – sie ist nicht mehr im Bestand.");return}
+  if(!katKeyBekannt(op.kategorie))return;
+  var kvor=p.kategorie;p.kategorie=op.kategorie;
+  var bk2=eanBekanntD(d,op.ean);merkeEan(d,op.ean,bk2&&bk2.name||p.name,op.kategorie,ortOf(p));
+  log("kategorie",{name:p.name,text:kvor+" → "+op.kategorie});
  }
 }
 function eanBekanntD(d,ean){return (d.ean_namen||{})[ean]||null}
@@ -890,6 +908,7 @@ function renderPack(){
   var weitere=(p.chargen||[]).filter(function(c){return c.mhd&&c.mhd!==p.mhd}).length;
   h+='<div class="rest"><b>noch '+(istG(p)?fmtGramm(p.anzahl):p.anzahl+(p.anzahl===1?" Packung":" Packungen"))+"</b><span>eingelagert "+alter(p.eingelagert_am)+(p.mhd?" · MHD "+dmy(p.mhd)+(weitere?" (frühestes von mehreren)":""):" · kein MHD, Frist "+dmy(fd))+"</span>"+(f==="ueber"?'<div class="tag ueber" style="display:inline-block;margin-top:6px">'+(p.mhd?"MHD überschritten":"Verbrauchsfrist überschritten")+"</div>":f==="bald"?'<div class="tag bald" style="display:inline-block;margin-top:6px">bald verbrauchen</div>':"")+(p.notiz?'<div class="meta" style="margin:6px 0 0">'+esc(p.notiz)+"</div>":"")+"</div>";
   h+='<h3>Lagerort</h3><div class="chips">'+ORT_ORDER.map(function(o){return '<button class="chip'+(ortOf(p)===o?" on":"")+'" data-pko="'+o+'">'+ORTE[o]+"</button>"}).join("")+"</div>";
+  h+='<h3>Kategorie</h3>'+katWahlHtml(KATS[katKeyVonName(p.kategorie)].name,"data-pkk");
   if(istG(p)){
    var w=Math.min(pkEnt||50,p.anzahl);
    h+='<h3>Entnehmen</h3><div class="gent"><button class="btn2" data-gk="50"'+(p.anzahl<50?" disabled":"")+'>−50 g</button><button class="btn2" data-gk="100"'+(p.anzahl<100?" disabled":"")+'>−100 g</button><button class="btn2" data-gk="250"'+(p.anzahl<250?" disabled":"")+'>−250 g</button></div>';
@@ -908,6 +927,7 @@ function renderPack(){
  $("#packBody").innerHTML=h;
  var on=function(id,f){var el=$(id);if(el)el.addEventListener("click",f)};
  Array.prototype.forEach.call(document.querySelectorAll("#packBody [data-pko]"),function(b){b.addEventListener("click",function(){var q=packAt(curPack),o=b.dataset.pko;if(!q||ortOf(q)===o)return;var alt=ortOf(q);doOp({typ:"pack_ort",ean:q.ean,ort:o,alt:alt,name:q.name});packUndo={typ:"pack_ort",ean:q.ean,ort:alt,alt:o,name:q.name};showUndo(q.name+": jetzt "+ORTE[o],packUndo);renderPack()})});
+ Array.prototype.forEach.call(document.querySelectorAll("#packBody [data-pkk]"),function(b){b.addEventListener("click",function(){var q=packAt(curPack),k=b.dataset.pkk;if(!q||!KATS[k])return;var alt=KATS[katKeyVonName(q.kategorie)].name,neu=KATS[k].name;if(alt===neu&&q.kategorie===neu)return;doOp({typ:"pack_kat",ean:q.ean,kategorie:neu,alt:alt,name:q.name});packUndo={typ:"pack_kat",ean:q.ean,kategorie:alt,alt:neu,name:q.name};showUndo(q.name+": Kategorie jetzt "+neu,packUndo);renderPack()})});
  Array.prototype.forEach.call(document.querySelectorAll("#packBody [data-kg]"),function(b){b.addEventListener("click",function(){packKorrektur(+b.dataset.kg)})});
  on("#pk1",function(){packEntnehmen(1)});on("#pkAll",function(){packEntnehmen(Infinity)});
  on("#pkPlus1",function(){var q=packAt(curPack);closeSheet("#packSheet");openPackEin(curPack,{name:q.name,kategorie:q.kategorie,ort:ortOf(q),n:1})});
@@ -1202,7 +1222,7 @@ window.addEventListener("online",function(){scheduleSync(100)});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")scheduleSync(100)});
 setInterval(function(){if(document.visibilityState==="visible"&&getToken()&&!syncing)sync()},60000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
-window.__tk={get orteAn(){return orteAn},ortOf:ortOf,mhdAusText:mhdAusText,mhdOcrLesen:mhdOcrLesen,mhdRahmenBild:mhdRahmenBild,get view(){return view},handleEan:handleEan,openPack:openPack,normEan:normEan,eanGueltig:eanGueltig,kurzDatum:kurzDatum,packFaelligDatum:packFaelligDatum,get queue(){return queue},get base(){return base},sync:sync,openCode:openCode,openEin:openEin,applyOp:applyOp,mapHubExport:mapHubExport,buildHubImportPayload:buildHubImportPayload,testHubConnection:testHubConnection,get syncState(){return syncState}};
+window.__tk={get orteAn(){return orteAn},ortOf:ortOf,mhdAusText:mhdAusText,mhdOcrLesen:mhdOcrLesen,mhdRahmenBild:mhdRahmenBild,get view(){return view},handleEan:handleEan,openPack:openPack,normEan:normEan,eanGueltig:eanGueltig,kurzDatum:kurzDatum,packFaelligDatum:packFaelligDatum,get queue(){return queue},get base(){return base},sync:sync,openCode:openCode,openEin:openEin,applyOp:applyOp,mapHubExport:mapHubExport,katKeyCode:katKeyCode,buildHubImportPayload:buildHubImportPayload,testHubConnection:testHubConnection,get syncState(){return syncState}};
 
 /* ---------- Start ---------- */
 recompute();render();
