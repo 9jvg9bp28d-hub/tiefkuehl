@@ -125,6 +125,8 @@ select.sel{flex:1;min-width:0;height:48px;border:1px solid #d1d1d6;border-radius
 .gstep.ent{margin:0 0 10px}.gstep.ent input{font-size:18px}
 .modus button:disabled{opacity:.4}
 video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:#000;margin-bottom:10px;display:none}
+#eanScanHinweis{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;z-index:40;display:none;background:#176b35;color:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;line-height:1.3;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.18);pointer-events:none;overflow-wrap:anywhere;white-space:normal;text-wrap:balance}
+#eanScanHinweis.open{display:block}
 </style>
 </head>
 <body>
@@ -138,6 +140,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 <div class="orte" id="orte"><button data-o="kt">❄️ Kühltruhe</button><button data-o="ks">🧊 Kühlschrank</button><button data-o="vr">🥫 Vorräte</button></div>
 <main id="list"></main>
 <div class="bottom"><button class="btn scan" id="scanBtn">📷 Code scannen</button><button class="btn ein" id="einBtn">＋ Einlagern</button></div>
+<div id="eanScanHinweis" role="status" aria-live="polite"></div>
 <div class="undo" id="undoBar"><span id="undoTxt"></span><button id="undoBtn">Rückgängig</button></div>
 
 <div class="sheet" id="scanSheet"><div class="panel"><h2 id="scanTitle">Code scannen</h2><div class="msg" id="scanMsg"></div>
@@ -159,7 +162,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="f79f62ad7e";
+var VERSION="c3c7e90f60";
 var DEFAULT_HUB_URL="https://hub.ruecker-cloud.de";
 var LS={hubUrl:"tk-hub-url",token:"tk-hub-token",base:"tk-base",queue:"tk-queue",outbox:"tk-outbox",hinweise:"tk-hinweise",ansicht:"tk-ansicht",orte:"tk-orte",undo:"tk-undo"};
 var KATS={
@@ -519,7 +522,7 @@ $("#orte").addEventListener("click",function(e){var x=e.target.closest("button")
 $("#list").addEventListener("click",function(e){var r=e.target.closest(".row");if(!r)return;if(r.dataset.ean)openPack(r.dataset.ean);else openCode(r.dataset.code)});
 document.addEventListener("click",function(e){if(e.target.matches("[data-close]")){var s=e.target.closest(".sheet");closeSheet(s)}});
 function openSheet(id){$("#undoBar").classList.remove("open");$(id).classList.add("open")}
-function closeSheet(s){if(typeof s==="string")s=$(s);if(!s)return;s.classList.remove("open");if(s.id==="scanSheet")stopScan();if(s.id==="mhdScanSheet")stopMhdScan();if(s.id==="codeSheet"&&codeUndo)showUndo(codeUndoText,codeUndo,6000)}
+function closeSheet(s){if(typeof s==="string")s=$(s);if(!s)return;if(s.id==="packSheet")eanScanHinweisWeg();s.classList.remove("open");if(s.id==="scanSheet")stopScan();if(s.id==="mhdScanSheet")stopMhdScan();if(s.id==="codeSheet"&&codeUndo)showUndo(codeUndoText,codeUndo,6000)}
 Array.prototype.forEach.call(document.querySelectorAll(".sheet"),function(s){s.addEventListener("click",function(e){if(e.target===s)closeSheet(s)})});
 
 /* ---------- Rückgängig ---------- */
@@ -770,13 +773,44 @@ async function offName(ean){
 }
 
 /* ---------- Strichcode verarbeiten ---------- */
+var eanScanTimer=null;
+function eanScanHinweisWeg(){clearTimeout(eanScanTimer);var el=$("#eanScanHinweis");if(el)el.classList.remove("open")}
+function eanScanHinweis(p,mehrere){
+ var el=$("#eanScanHinweis");
+ el.textContent="✓ Erkannt: "+p.name+" · "+ORTE[ortOf(p)]+(mehrere?" · frühestes MHD":"");
+ el.classList.add("open");clearTimeout(eanScanTimer);
+ eanScanTimer=setTimeout(eanScanHinweisWeg,3000);
+ try{if(navigator.vibrate){var v=navigator.vibrate(40);if(v&&typeof v.catch==="function")v.catch(function(){})}}catch(e){}
+}
+$("#packSheet").addEventListener("click",function(){eanScanHinweisWeg()});
+function eanPasst(gespeichert,ean){
+ var s=String(gespeichert||"");
+ if(/^[0-9]{12}$/.test(s))s="0"+s;
+ return /^[0-9]+$/.test(s)&&s===ean;
+}
+function eanReihenfolge(p){
+ var c=chargenSort((p.chargen||[]).filter(function(x){return Number(x.anzahl)>0}))[0];
+ return{ean:p.ean,mhd:c?(c.mhd||null):(p.mhd||null),eingelagert_am:c?(c.eingelagert_am||""):(p.eingelagert_am||"")};
+}
 async function handleEan(roh){
  var ean=normEan(roh);
  if(!eanGueltig(ean)){showUndo("„"+String(roh).trim()+"“ ist kein gültiger Strichcode (Prüfziffer stimmt nicht).",null,4000);return}
  if(!getToken()){openSet("Bitte zuerst den Daten-Hub-Token einrichten.",true);return}
- var p=packAt(ean);
- if(p){openPack(ean);return}
+ /* Gesamter Bestand, unabhängig vom aktiven Lagerort-Filter. Gleiche EAN: Chargen werden nach frühestem MHD entnommen. */
+ var alle=packListe(view).filter(function(x){return eanPasst(x.ean,ean)});
+ var treffer=alle.filter(function(x){return Number(x.anzahl)>0});
+ var reihenfolge=treffer.map(function(x,i){var o=eanReihenfolge(x);o.i=i;return o});
+ var sortiert=chargenSort(reihenfolge);
+ if(sortiert.length){
+  var p=treffer[sortiert[0].i];
+  openPack(p.ean);$("#packSheet .panel").scrollTop=0;
+  var weitereChargen=(p.chargen||[]).filter(function(c){return Number(c.anzahl)>0}).length>1;
+  eanScanHinweis(p,treffer.length>1||weitereChargen);
+  return;
+ }
  var bek=eanBekannt(ean);
+ if(!bek&&ean.length===13&&ean.charAt(0)==="0")bek=eanBekannt(ean.slice(1));
+ if(!bek&&alle.length){var alt=alle[0];bek={name:alt.name,kategorie:alt.kategorie,ort:ortOf(alt)}}
  if(bek){openPackEin(ean,{name:bek.name,kategorie:bek.kategorie,ort:bek.ort,quelle:"bekannt"});return}
  openPackEin(ean,{name:"",kategorie:"Gemüse/Beilagen",quelle:"suche"});
  var res=await offName(ean);
@@ -1082,14 +1116,14 @@ function stopScan(){clearInterval(scanTimer);scanTimer=null;if(stream){stream.ge
 function loadZxing(){return window.ZXing?Promise.resolve():new Promise(function(res,rej){var sc=document.createElement("script");sc.src="zxing.min.js";sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
 function loadJsQR(){return window.jsQR?Promise.resolve():new Promise(function(res,rej){var sc=document.createElement("script");sc.src="jsQR.js";sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
 async function startScan(mode){
- scanMode=mode;stopScan();
+ eanScanHinweisWeg();scanMode=mode;stopScan();
  $("#scanTitle").textContent="Code scannen";$("#scanPick").style.display="";
  openSheet("#scanSheet");scanMsg("Kamera wird gestartet …");
  try{await loadJsQR();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false})}
  catch(e){scanMsg("Die Kamera ist nicht verfügbar oder nicht erlaubt. Erlaube den Kamerazugriff oder wähle den Code von Hand.",true);return}
  var v=$("#qrVideo");v.srcObject=stream;v.style.display="block";try{await v.play()}catch(e){}
  $("#eanZeile").style.display="flex";$("#eanFeld").value="";
- scanMsg("Halte die Kamera auf den Aufkleber oder den Strichcode der Packung …");
+ scanMsg("Halte die Kamera auf den Aufkleber oder den Strichcode der Packung. Ist der Artikel vorhanden, öffnet sich direkt das Entnehmen.");
  loadZxing().catch(function(){});
  var bcLeser=null,bcLetzter="",bcTreffer=0,bcTick=0;
  var c=$("#qrCanvas"),ctx=c.getContext("2d",{willReadFrequently:true});
