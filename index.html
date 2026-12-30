@@ -162,19 +162,19 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="52b197d74b";
+var VERSION="3b11fc5ef5";
 var DEFAULT_HUB_URL="https://hub.ruecker-cloud.de";
 var LS={hubUrl:"tk-hub-url",token:"tk-hub-token",base:"tk-base",queue:"tk-queue",outbox:"tk-outbox",hinweise:"tk-hinweise",ansicht:"tk-ansicht",orte:"tk-orte",undo:"tk-undo"};
 var KATS={
  F:{name:"Fleisch",farbe:"#e53935",text:"#fff",n:20,monate:3},
- H:{name:"Geflügel",farbe:"#fbc02d",text:"#000",n:20,monate:3},
+ H:{name:"Geflügel",farbe:"#fbc02d",text:"#000",n:20,monate:6,packMonate:3,mhdAendern:true},
  T:{name:"Gemüse/Beilagen",farbe:"#43a047",text:"#fff",n:15,monate:6},
  M:{name:"Meal Prep",farbe:"#fb8c00",text:"#000",n:5,monate:3},
  S:{name:"Fisch",farbe:"#1e88e5",text:"#fff",n:3,monate:3},
  B:{name:"Brot",farbe:"#ffffff",text:"#000",n:2,monate:1}};
 var KAT_ORDER=["F","H","T","M","S","B"];
 var G=["100 g","150 g","200 g","250 g","500 g"], ST=["1 Stück","1 Portion","1/4 Blech"];
-/* Auswahlliste vom Chefkoch (Stand 15.12.2026, noch mit Michael abzustimmen). r = Rezept-Slug aus /workspace/rezepte, m = abweichende Haltbarkeit in Monaten */
+/* Auswahlliste vom Chefkoch (Stand 15.12.2026, noch mit Michael abzustimmen). r = Rezept-Slug aus /workspace/rezepte, m = abweichender MHD-Vorschlag in Monaten; ohne m gilt KATS[...].monate der Kategorie */
 var KATALOG={
  F:[{n:"Rinderhack 5 %",g:"400 g",gs:["200 g","250 g","400 g","500 g"],p:1},{n:"Rinderhack 5 %",g:"200 g",gs:["200 g","250 g","400 g","500 g"],p:4},{n:"Gemischtes Hack",g:"500 g",gs:["400 g","500 g"],p:1}],
  H:[{n:"Hähnchenbrust",g:"200 g",gs:["150 g","200 g","250 g"],p:2,sub:"2 × 200 g"},{n:"Hähnchenbrust",g:"200 g",gs:["150 g","200 g","250 g"],p:4},{n:"Putenbrust",g:"200 g",gs:["150 g","200 g","250 g"],p:2}],
@@ -602,8 +602,24 @@ function renderEin(){
   var x=ein.item>=0?kat[ein.item]:null,gs=(x&&x.gs)||(x?(gramm(x.g)?G:[x.g].concat(ST.filter(function(s){return s!==x.g}))):G.concat(ST));
   if(ein.gr&&gs.indexOf(ein.gr)<0)gs=[ein.gr].concat(gs);
   h+="<h3>Größe je Portion</h3><div class=\"chips\">"+gs.map(function(g){return'<button class="chip'+(ein.gr===g?" on":"")+'" data-g="'+esc(g)+'">'+esc(g)+"</button>"}).join("")+'<button class="chip" data-g="?">Andere …</button></div>';
-  var bis=addMonths(ein.datum,haltbar());
-  h+='<h3>Datum</h3><div class="line">Eingefroren '+(ein.datum===isoDay()?"heute":"am")+" <b>"+dmy(ein.datum)+"</b> · verbrauchen bis <b>"+dmy(bis)+'</b> <i>('+haltbar()+(haltbar()===1?" Monat":" Monate")+')</i><br><button class="toggle" id="eDat">'+(ein.zeigDatum?"Datum ausblenden":"Datum ändern (z. B. für alten Bestand)")+"</button>"+(ein.zeigDatum?'<input class="txt" type="date" id="eDatum" value="'+ein.datum+'" max="'+isoDay()+'">':"")+"</div>";
+  var bis=ein.bis||addMonths(ein.datum,haltbar());
+  h+='<h3>Datum</h3><div class="line" id="eDatumInfo">Eingefroren '+(ein.datum===isoDay()?"heute":"am")+" <b>"+dmy(ein.datum)+"</b> · verbrauchen bis <b>"+dmy(bis)+'</b> <i>('+(ein.bis?"manuell":haltbar()+(haltbar()===1?" Monat":" Monate"))+')</i><br><button class="toggle" id="eDat">'+(ein.zeigDatum?"Datum ausblenden":"Datum ändern (z. B. für alten Bestand)")+"</button>"+(ein.zeigDatum?'<input class="txt" type="date" id="eDatum" value="'+ein.datum+'" max="'+isoDay()+'">':"");
+  if(KATS[k].mhdAendern){
+   var hx=ein.item>=0?kat[ein.item]:null;
+   if(hx&&hx.n==="Hähnchenbrust")h+='<div class="meta" id="eMhdHinweis">Luftarm im 1-l-Beutel und flach eingefroren hält Hähnchenbrust 6–9 Monate. Vorgeschlagen werden 6 Monate.</div>';
+   h+='<button class="toggle" id="eMhdBtn">'+(ein.zeigMhd?"MHD ausblenden":"MHD ändern")+"</button>";
+   if(ein.zeigMhd){
+    var bp=bis.split("-"),by=+bp[0],bm=+bp[1],bd=+bp[2];
+    var minY=+ein.datum.slice(0,4),maxY=Math.max(new Date().getFullYear()+6,by);
+    var opts=function(vals,cur,label){return vals.map(function(v){return '<option value="'+v+'"'+(v===cur?" selected":"")+'>'+label(v)+"</option>"}).join("")};
+    var range=function(a,z){var r=[];for(var i=a;i<=z;i++)r.push(i);return r};
+    h+='<div class="mhd3" style="margin-top:8px"><label><span>Tag</span><select class="sel" id="eMhdT" aria-label="MHD Tag">'+opts(range(1,new Date(by,bm,0).getDate()),bd,function(v){return v})+"</select></label>"+
+     '<label><span>Monat</span><select class="sel" id="eMhdM" aria-label="MHD Monat">'+opts(range(1,12),bm,function(v){return MONATE[v-1]})+"</select></label>"+
+     '<label class="jt"><span>Jahr</span><select class="sel" id="eMhdJ" aria-label="MHD Jahr">'+opts(range(minY,maxY),by,function(v){return v})+"</select></label></div>";
+    if(ein.bis)h+='<button class="toggle" id="eMhdReset">Vorschlag übernehmen ('+haltbar()+(haltbar()===1?" Monat":" Monate")+")</button>";
+   }
+  }
+  h+="</div>";
   h+='<input class="txt" id="eNotiz" placeholder="Notiz (optional), z. B. ohne Käse" value="'+esc(ein.notiz)+'">';
   var g=gramm(ein.gr),sum=ein.p+" × "+(ein.gr||"?")+(g&&ein.p>1?" = "+fmtG(g*ein.p):"");
   h+='<button class="btn big" id="eSave"'+(ein.name.trim()&&ein.gr?"":" disabled")+">Einlagern: "+esc(sum)+"</button>";
@@ -615,7 +631,7 @@ function wireEin(){
  var b=$("#einBody");
  b.onclick=function(e){
   var t=e.target.closest("button");if(!t)return;
-  if(t.dataset.c){ein.code=t.dataset.c;ein.zeigCodes=false;ein.item=-1;ein.name="";ein.frei=false;ein.gr="";var kat=KATALOG[katOf(ein.code)];if(kat&&kat.length===1)waehleItem(0);renderEin();return}
+  if(t.dataset.c){if(katOf(ein.code)!==katOf(t.dataset.c)){ein.bis=null;ein.zeigMhd=false}ein.code=t.dataset.c;ein.zeigCodes=false;ein.item=-1;ein.name="";ein.frei=false;ein.gr="";var kat=KATALOG[katOf(ein.code)];if(kat&&kat.length===1)waehleItem(0);renderEin();return}
   if(t.id==="eCode"){ein.zeigCodes=true;renderEin();return}
   if(t.dataset.i!=null){if(t.dataset.i==="frei"){ein.frei=true;ein.item=-1;ein.name="";ein.gr=ein.gr||"1 Portion";renderEin();var n=$("#eName");if(n)n.focus()}else{waehleItem(+t.dataset.i);renderEin()}return}
   if(t.dataset.p){ein.p=+t.dataset.p;renderEin();return}
@@ -623,16 +639,25 @@ function wireEin(){
   if(t.id==="pPlus"){ein.p=Math.min(99,ein.p+1);renderEin();return}
   if(t.dataset.g){if(t.dataset.g==="?"){var v=prompt("Größe je Portion, z. B. 300 g oder 1 Dose:",ein.gr||"");if(v&&v.trim())ein.gr=v.trim()}else ein.gr=t.dataset.g;renderEin();return}
   if(t.id==="eDat"){ein.zeigDatum=!ein.zeigDatum;renderEin();return}
+  if(t.id==="eMhdBtn"){ein.zeigMhd=!ein.zeigMhd;renderEin();return}
+  if(t.id==="eMhdReset"){ein.bis=null;renderEin();return}
   if(t.id==="eSave")speichernEin();
  };
  var n=$("#eName");if(n)n.oninput=function(){ein.name=n.value;var s=$("#eSave");if(s)s.disabled=!(ein.name.trim()&&ein.gr)};
  var no=$("#eNotiz");if(no)no.oninput=function(){ein.notiz=no.value};
- var d=$("#eDatum");if(d)d.onchange=function(){if(/^\d{4}-\d{2}-\d{2}$/.test(d.value)&&d.value<=isoDay()){ein.datum=d.value;renderEin()}};
+ var d=$("#eDatum");if(d)d.onchange=function(){if(/^\d{4}-\d{2}-\d{2}$/.test(d.value)&&d.value<=isoDay()){ein.datum=d.value;if(ein.bis&&ein.bis<ein.datum)ein.bis=null;renderEin()}};
+ ["#eMhdT","#eMhdM","#eMhdJ"].forEach(function(id){var el=$(id);if(!el)return;el.onchange=function(){
+  var y=+$("#eMhdJ").value,m=+$("#eMhdM").value,t=+$("#eMhdT").value;
+  t=Math.min(t,new Date(y,m,0).getDate());
+  var v=y+"-"+pad(m)+"-"+pad(t);
+  if(v<ein.datum){alert("Das MHD darf nicht vor dem Einfrierdatum liegen.");renderEin();return}
+  ein.bis=v===addMonths(ein.datum,haltbar())?null:v;renderEin();
+ };});
 }
 function speichernEin(){
  if(itemAt(ein.code)){alert(ein.code+" ist schon belegt.");return}
  var k=katOf(ein.code),x=ein.item>=0?KATALOG[k][ein.item]:null;
- var item={id:rid(),code:ein.code,name:ein.name.trim(),kategorie:KATS[k].name,portionen_rest:ein.p,portionen_start:ein.p,portionsgroesse:ein.gr,eingefroren_am:ein.datum,verbrauchen_bis:addMonths(ein.datum,haltbar())};
+ var item={id:rid(),code:ein.code,name:ein.name.trim(),kategorie:KATS[k].name,portionen_rest:ein.p,portionen_start:ein.p,portionsgroesse:ein.gr,eingefroren_am:ein.datum,verbrauchen_bis:(KATS[k].mhdAendern&&ein.bis)||addMonths(ein.datum,haltbar())};
  if(x&&x.r)item.rezept=x.r;if(ein.notiz.trim())item.notiz=ein.notiz.trim();
  doOp({typ:"einlagern",code:item.code,item:item});
  closeSheet("#einSheet");
@@ -671,7 +696,7 @@ function packAktualisieren(p){
 function packFaelligDatum(p){
  if(p.mhd)return p.mhd;
  var o=ortOf(p);if(o==="ks")return addDays(p.eingelagert_am,14);if(o==="vr")return addMonths(p.eingelagert_am,12);
- var k=katKeyVonName(p.kategorie);return addMonths(p.eingelagert_am,KATS[k].monate);
+ var k=katKeyVonName(p.kategorie);return addMonths(p.eingelagert_am,KATS[k].packMonate||KATS[k].monate) /* packMonate erhält bisherige Frist für Packungen ohne MHD */;
 }
 function packFaellig(p){var t=daysBetween(isoDay(),packFaelligDatum(p));return t<0?"ueber":(t<=14?"bald":"")}
 function packBadge(p){var k=KATS[katKeyVonName(p.kategorie)];if(istG(p))return '<span class="badge pack" style="border-color:'+(k.farbe==="#ffffff"?"#999":k.farbe)+';font-size:14px"><small>'+(istOhne(p.ean)?"Ohne Code":"Gramm")+'</small>'+(p.anzahl!=null?Math.round(p.anzahl)+"g":"")+"</span>";

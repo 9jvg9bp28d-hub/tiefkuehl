@@ -1,7 +1,7 @@
 /* Service Worker der Tiefkühl-App: App-Dateien offline verfügbar machen.
    Seite: zuerst Netz (damit Updates ankommen), sonst Cache. Übrige App-Dateien: Cache, sonst Netz.
    Aufrufe an den Daten-Hub (hub.ruecker-cloud.de) laufen nie über den Cache. */
-const CACHE = "tiefkuehl-hub-52b197d74b";
+const CACHE = "tiefkuehl-hub-3b11fc5ef5";
 const OCR_CACHE = "tk-ocr-v1";
 const FILES = ["./", "index.html", "manifest.webmanifest", "jsQR.js", "zxing.min.js", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
