@@ -162,7 +162,7 @@ video{width:100%;max-height:50vh;object-fit:cover;border-radius:14px;background:
 
 <script>
 "use strict";
-var VERSION="b3f8de4416";
+var VERSION="52b197d74b";
 var DEFAULT_HUB_URL="https://hub.ruecker-cloud.de";
 var LS={hubUrl:"tk-hub-url",token:"tk-hub-token",base:"tk-base",queue:"tk-queue",outbox:"tk-outbox",hinweise:"tk-hinweise",ansicht:"tk-ansicht",orte:"tk-orte",undo:"tk-undo"};
 var KATS={
@@ -177,7 +177,7 @@ var G=["100 g","150 g","200 g","250 g","500 g"], ST=["1 Stück","1 Portion","1/4
 /* Auswahlliste vom Chefkoch (Stand 15.12.2026, noch mit Michael abzustimmen). r = Rezept-Slug aus /workspace/rezepte, m = abweichende Haltbarkeit in Monaten */
 var KATALOG={
  F:[{n:"Rinderhack 5 %",g:"400 g",gs:["200 g","250 g","400 g","500 g"],p:1},{n:"Rinderhack 5 %",g:"200 g",gs:["200 g","250 g","400 g","500 g"],p:4},{n:"Gemischtes Hack",g:"500 g",gs:["400 g","500 g"],p:1}],
- H:[{n:"Hähnchenbrust",g:"200 g",gs:["150 g","200 g","250 g"],p:4},{n:"Putenbrust",g:"200 g",gs:["150 g","200 g","250 g"],p:2}],
+ H:[{n:"Hähnchenbrust",g:"200 g",gs:["150 g","200 g","250 g"],p:2,sub:"2 × 200 g"},{n:"Hähnchenbrust",g:"200 g",gs:["150 g","200 g","250 g"],p:4},{n:"Putenbrust",g:"200 g",gs:["150 g","200 g","250 g"],p:2}],
  T:[{n:"TK-Brokkoli",g:"200 g",p:1},{n:"TK-Bohnen",g:"200 g",p:1},{n:"TK-Erbsen",g:"200 g",p:1},{n:"TK-Gemüsemischung",g:"200 g",p:1},{n:"Gekochter Reis",g:"150 g",gs:["150 g","300 g"],p:2,m:3}],
  M:[{n:"Hack-Burritos",g:"1 Stück",p:4,r:"hack-burritos-zum-einfrieren"},{n:"Chili con Carne",g:"1 Portion",p:1,r:"chili-con-carne"},{n:"Wikingertopf mit Hackbällchen",g:"1 Portion",p:1,r:"wikingertopf-leicht"},{n:"Thunfisch-Schüttelpizza",g:"1/4 Blech",p:1,r:"thunfisch-schuettelpizza-mit-schinken-und-haferflocken"},{n:"Hähnchen-Kartoffel-Blech",g:"1 Portion",p:1,r:"haehnchen-kartoffel-blech"},{n:"Kartoffel-Hack-Auflauf",g:"1 Portion",p:1,r:"kartoffel-hack-auflauf-bacon-ei-quark"},{n:"Ofenpfannkuchen Schinken/Käse",g:"1/4 Blech",p:1,r:"ofenpfannkuchen-mit-schinken-und-kaese"},{n:"High-Protein-Hähnchen-Nuggets",g:"1 Portion (6 Stück)",p:1,r:"high-protein-haehnchen-nuggets"}],
  S:[{n:"Garnelen TK",g:"250 g",p:1},{n:"Lachsfilet",g:"100 g",gs:["100 g","200 g"],p:2}],
@@ -595,7 +595,7 @@ function renderEin(){
   $("#einBody").innerHTML=h;var rw=wireEin();var oc=$("#eOhne");if(oc)oc.onclick=function(){closeSheet("#einSheet");openPackEin("x"+rid(),{name:"",kategorie:"Gemüse/Beilagen",quelle:"manuell"})};return rw;
  }
  var k=katOf(ein.code),kat=KATALOG[k]||[];
- h+="<h3>Inhalt</h3><div class=\"items\">"+kat.map(function(x,i){return'<button class="item'+(ein.item===i?" on":"")+'" data-i="'+i+'">'+esc(x.n)+"<small>"+esc(x.g)+(x.r?" · Rezept":"")+"</small></button>"}).join("")+'<button class="item'+(ein.frei?" on":"")+'" data-i="frei">Anderes …<small>freier Name</small></button></div>';
+ h+="<h3>Inhalt</h3><div class=\"items\">"+kat.map(function(x,i){return'<button class="item'+(ein.item===i?" on":"")+'" data-i="'+i+'">'+esc(x.n)+"<small>"+esc(x.sub||x.g)+(x.r?" · Rezept":"")+"</small></button>"}).join("")+'<button class="item'+(ein.frei?" on":"")+'" data-i="frei">Anderes …<small>freier Name</small></button></div>';
  if(ein.frei)h+='<input class="txt" id="eName" style="margin-top:8px" placeholder="Was ist drin?" value="'+esc(ein.name)+'">';
  if(ein.name||ein.frei){
   h+="<h3>Portionen</h3><div class=\"chips\">"+[1,2,3,4,5,6,8].map(function(n){return'<button class="chip'+(ein.p===n?" on":"")+'" data-p="'+n+'">'+n+"</button>"}).join("")+'</div><div class="stepper"><button id="pMinus">−</button><b id="pVal">'+ein.p+'</b><button id="pPlus">+</button></div>';
